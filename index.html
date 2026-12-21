@@ -118,6 +118,13 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
 .hud .gh{font-size:14px;margin-top:2px;opacity:0;transition:opacity .4s}
 .hud .bet{position:absolute;left:50%;top:70px;transform:translateX(-50%);font-family:"Alegreya Sans";font-size:14px;background:rgba(40,20,10,.82);border:1px solid #d9b45a;padding:4px 12px;border-radius:6px;display:none;white-space:nowrap}
 #rp{position:fixed;z-index:7;left:50%;top:calc(9vh + 10px);transform:translateX(-50%);font-family:Cinzel,serif;font-size:20px;color:#ffe2a0;background:rgba(20,8,3,.75);border:2px solid #d9b45a;padding:6px 18px;border-radius:8px;pointer-events:none;text-align:center}
+#rpCam{position:fixed;z-index:7;left:16px;bottom:calc(9vh + 12px);font-family:Cinzel,serif;font-size:14px;letter-spacing:.08em;color:#ffe2a0;background:rgba(20,8,3,.75);border-left:4px solid #c0392b;padding:5px 12px;border-radius:4px;pointer-events:none}
+#rpCam::before{content:"● ";color:#e0412f}
+#pf{position:fixed;inset:0;z-index:6;pointer-events:none}#pf i{position:absolute;top:9vh;bottom:9vh;left:50%;width:2px;margin-left:-1px;background:rgba(255,240,205,.92);box-shadow:0 0 6px rgba(0,0,0,.55)}
+#pf .cap{position:absolute;left:50%;bottom:calc(9vh + 16px);transform:translateX(-50%);max-width:92vw;text-align:center;font-family:"Alegreya Sans",sans-serif;font-size:17px;color:#fff3d6;background:rgba(20,8,3,.82);border:2px solid #d9b45a;border-radius:8px;padding:8px 18px}
+#pf .cap>b{display:block;font-family:Cinzel,serif;font-size:24px;letter-spacing:.12em;color:#ffe2a0}#pf .chip{display:inline-block;width:11px;height:11px;border-radius:50%;margin:0 5px 0 2px;vertical-align:0}
+#rpWipe{position:fixed;inset:0;z-index:8;pointer-events:none;background:linear-gradient(100deg,transparent 0 32%,#d9b45a 32% 45%,#7a1a10 45% 55%,#d9b45a 55% 68%,transparent 68%);transform:translateX(-120%)}
+#rpWipe.go{animation:rpw .55s ease-in-out}@keyframes rpw{from{transform:translateX(-120%)}to{transform:translateX(120%)}}
 #rp small{display:block;font-family:"Alegreya Sans";font-size:13px;color:#ecd7a8}
 .letterbox::before,.letterbox::after{content:"";position:fixed;left:0;right:0;height:9vh;background:#000;z-index:5;pointer-events:none}.letterbox::before{top:0}.letterbox::after{bottom:0}
 #photo{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;background:rgba(20,8,3,.8);border:2px solid #d9b45a;border-radius:10px;padding:8px 12px;max-width:96vw}
@@ -367,10 +374,10 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
   <ol id="results"></ol>
   <div class="rew hide" id="rewards"></div>
   <div id="board"></div>
-  <div class="row"><button id="btnAgain">Rejouer</button><button class="alt" id="btnMenu">Menu</button></div>
+  <div class="row"><button id="btnAgain">Rejouer</button><button class="alt hide" id="btnReplay">Revoir l’arrivée</button><button class="alt" id="btnMenu">Menu</button></div>
 </div></div>
 
-<div id="rp" class="hide"></div>
+<div id="rp" class="hide"></div><div id="rpCam" class="hide"></div><div id="pf" class="hide"><i></i><div class="cap"></div></div><div id="rpWipe"></div>
 <div id="photo" class="hide"><span>Flèches / ZQSD : tourner · molette ou +/− : zoom · glisser à la souris</span><button class="alt" id="phFilter">Filtre : naturel</button><button class="alt" id="phDof">Profondeur de champ : oui</button><button id="phSave">Enregistrer</button><button class="alt" id="phQuit">Quitter</button></div>
 <div id="touch" class="hide"><div><button data-t="left">◀</button><button data-t="right">▶</button></div><div><button data-t="down">■</button><button data-t="favor">★</button><button data-t="throw">↗</button><button data-t="whip">⚡</button><button data-t="up">▲</button></div></div>
 
@@ -5668,50 +5675,188 @@ class Ghost {
 }
 
 // =====================================================================
-//  Replay du dernier naufragium (hors ligne) : 30 images/s sur 10 s
-// =====================================================================
 const _q2 = new THREE.Quaternion();
+// =====================================================================
+//  Replays façon télévision : les 10 dernières secondes sont gardées en mémoire ; un réalisateur découpe la
+//  séquence en plans (tribune, vue aérienne, travelling, face à l'attelage, ras du sol, caméra embarquée),
+//  vérifie qu'aucun obstacle ne masque l'action, et termine une arrivée serrée par un photo finish
+// =====================================================================
+const TV_CAMS = { tribune: ['I', 'Tribune'], heli: ['II', 'Vue aérienne'], poursuite: ['III', 'Travelling'], face: ['IV', 'Face à l’attelage'], sol: ['V', 'Ras du sol'], roue: ['VI', 'Caméra embarquée'], photo: ['', 'Photo finish'] };
+const tvPick = a => a[(Math.random() * a.length) | 0];
+const _rc = new THREE.Raycaster(), _rv = new THREE.Vector3(), _rw = new THREE.Vector3();
 class Replay {
-  constructor(g) { this.g = g; this.frames = []; this.acc = 0; this.crash = null; this.on = false; this.proxies = new Map(); }
-  reset() { this.stop(); this.frames = []; this.acc = 0; this.crash = null; }
+  constructor(g) { this.g = g; this.frames = []; this.acc = 0; this.crash = null; this.on = false; this.proxies = new Map(); this.fins = []; this.grabs = []; this.winClip = this.pfClip = null; this.pfPri = 0; }
+  reset() { this.onEnd = null; this.stop(); this.frames = []; this.acc = 0; this.crash = null; this.fins = []; this.grabs = []; this.winClip = this.pfClip = null; this.pfPri = 0; }
   record(dt) {
-    const g = this.g; this.acc += dt; if (this.acc < 1 / 30) return; this.acc = 0;
+    const g = this.g;
+    for (let i = this.grabs.length - 1; i >= 0; i--) if (g.time >= this.grabs[i].t1) this.grab(this.grabs.splice(i, 1)[0]);
+    this.acc += dt; if (this.acc < 1 / 30) return; this.acc = 0;
     this.frames.push({ t: g.time,
-      r: g.racers.map(r => r.crashed ? null : [r.x, r.z, r.h, r.speed, r.lat, r.steer, r.whipT, r.throttle, r.throwT]),
+      r: g.racers.map(r => r.crashed ? null : [r.x, r.z, r.h, r.speed, r.lat, r.steer, r.whipT, r.throttle, r.throwT, r.prog]),
       d: g.debris.map(d => { const o = d.o; return [o.position.x, o.position.y, o.position.z, o.quaternion.x, o.quaternion.y, o.quaternion.z, o.quaternion.w]; }),
       l: g.loose.map(l => [l.x, l.z, l.h, l.t < 3 ? l.v0 : Math.max(0, l.v0 - (l.t - 3) * 2.5)]) });
     while (this.frames.length > 2 && g.time - this.frames[0].t > 10) this.frames.shift();
   }
   mark(r) { this.crash = { idx: r.idx, t: this.g.time, x: r.x, z: r.z, name: r.name }; }
+  // un char franchit la ligne d'arrivée : on garde la séquence du vainqueur, et celle d'une arrivée serrée
+  finished(r) {
+    const g = this.g, t = g.time, prev = this.fins[this.fins.length - 1], me = i => g.racers[i]?.ctrl === 'local';
+    this.fins.push({ idx: r.idx, t, ft: r.finishTime });
+    if (this.fins.length === 1) this.grabs.push({ k: 'win', a: r.idx, t0: t - 5.5, t1: t + 2.6 });
+    if (prev && r.finishTime - prev.ft < 0.25) {
+      // priorité : un duel qui concerne un joueur, sinon la lutte pour la victoire
+      const pri = me(prev.idx) || me(r.idx) ? 2 : this.fins.length === 2 ? 1 : 0;
+      if (pri && pri >= this.pfPri) { this.pfPri = pri; this.grabs.push({ k: 'pf', a: prev.idx, b: r.idx, pri, t0: prev.t - 5, t1: t + 1.6 }); }
+    }
+  }
+  grab(G) {
+    const list = this.frames.filter(f => f.t >= G.t0 && f.t <= G.t1); if (list.length < 12) return;
+    if (G.k === 'win') this.winClip = { ...G, list }; else if (!this.pfClip || G.pri >= this.pfClip.pri) this.pfClip = { ...G, list };
+  }
+  flush() { for (const G of this.grabs) this.grab(G); this.grabs = []; }
   ok() { const c = this.crash, g = this.g; return !!c && !this.on && g.views.length === 1 && g.time - c.t > 0.8 && g.time - c.t < 20 && this.frames.length > 20; }
-  start() {
+  finOK() { const g = this.g; return !this.on && g.views.length === 1 && (g.mode === 'solo' || g.mode === 'local') && !!(this.pfClip || this.winClip); }
+  // ---------- lecture de la séquence ----------
+  pose(i, T, L = this.list) {
+    let k = 0; while (k < L.length - 2 && L[k + 1].t < T) k++;
+    const A = L[k], B = L[k + 1] || A, a = A.r[i], b = B.r[i]; if (!a) return null; if (!b) return { x: a[0], z: a[1], h: a[2], v: a[3], p: a[9] };
+    const u = clamp((T - A.t) / Math.max(1e-4, B.t - A.t), 0, 1);
+    return { x: lerp(a[0], b[0], u), z: lerp(a[1], b[1], u), h: a[2] + wrapA(b[2] - a[2]) * u, v: lerp(a[3], b[3], u), p: lerp(a[9], b[9], u) };
+  }
+  // instant exact où le char i franchit la ligne d'arrivée (progression interpolée entre deux images)
+  crossT(i, L = this.list) {
+    const P = S_LINE + this.g.laps * LAP;
+    for (let k = 0; k < L.length - 1; k++) { const a = L[k].r[i], b = L[k + 1].r[i]; if (a && b && a[9] < P && b[9] >= P) return L[k].t + (P - a[9]) / Math.max(1e-4, b[9] - a[9]) * (L[k + 1].t - L[k].t); }
+    return null;
+  }
+  // ---------- ce que voit une caméra ----------
+  // obstacles : les éléments fixes de taille moyenne (piliers, arcs, obélisques, statues, bornes, loge), pas les gradins ni le sol
+  occluders() {
+    const g = this.g; if (this.occT === g.track) return this.occ;
+    this.occT = g.track; const out = [], bb = new THREE.Box3(), sz = new THREE.Vector3(); g.track.g.updateMatrixWorld(true);
+    g.track.g.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.material?.transparent) return; bb.setFromObject(o); bb.getSize(sz); if (bb.max.y > 1 && sz.y > 1.2 && Math.max(sz.x, sz.z) < 45) out.push(o); });
+    return this.occ = out;
+  }
+  sees(p, q) {
+    const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz, q.y - p.y);
+    // une caméra basse ne voit pas par-dessus la spina ; en ville, les immeubles bordent la rue
+    if (TR.city || p.y < 3) { const m = TR.city ? (p.y > 12 ? 4 : 1.2) : 0.5; for (let i = 1; i < 8; i++) { const tc = trackCoord(p.x + dx * i / 8, p.z + dz * i / 8); if (tc.off < TR.lo - m || tc.off > TR.hi + m) return false; } }
+    _rc.set(_rv.set(p.x, p.y, p.z), _rw.set(dx, q.y - p.y, dz).normalize()); _rc.near = 0.3; _rc.far = Math.max(0.5, d - 2.5);
+    const vis = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+    return !_rc.intersectObjects(this.occluders().filter(vis), false).length;
+  }
+  inTrack(x, z, m) { const tc = trackCoord(x, z); if (tc.off >= TR.lo + m && tc.off <= TR.hi - m) return { x, z }; const q = trPt(tc.s, clamp(tc.off, TR.lo + m, TR.hi - m)); return { x: q.x, z: q.z }; }
+  // position de la caméra et point visé pour le plan S à l'instant T de la séquence
+  camAt(S, T) {
+    let F = this.pose(S.f, T); if (F) S.last = F; else F = S.last || this.pose(S.f, S.t0) || { x: this.crash?.x || 0, z: this.crash?.z || 0, h: 0, v: 0 };
+    const fx = Math.sin(F.h), fz = Math.cos(F.h), sx = Math.cos(F.h), sz = -Math.sin(F.h), sd = S.sd || 1;
+    let p, q, fov;
+    if (S.P) { // caméra fixe : elle pivote pour suivre l'attelage, l'opérateur garde le cadre serré
+      p = S.P; q = S.Q || { x: F.x + fx * 1.4, y: S.k === 'sol' ? 0.95 : 1.15, z: F.z + fz * 1.4 };
+      const d = Math.hypot(q.x - p.x, q.z - p.z, q.y - p.y); fov = S.Q ? S.fov : clamp(2 * Math.atan((S.k === 'sol' ? 4.6 : 4.2) / Math.max(1, d)) * 57.3, S.k === 'sol' ? 26 : 12, 74);
+    } else if (S.k === 'heli') {
+      const c = TR.city ? this.inTrack(F.x - fx * 9 + sx * sd * 5, F.z - fz * 9 + sz * sd * 5, 1) : { x: F.x - fx * 10 + sx * sd * 7, z: F.z - fz * 10 + sz * sd * 7 };
+      p = { x: c.x, y: TR.city ? 19 : 15, z: c.z }; q = { x: F.x + fx * 6, y: 0, z: F.z + fz * 6 }; fov = 40;
+    } else if (S.k === 'poursuite') {
+      const c = this.inTrack(F.x + sx * sd * 5.8 + fx * 0.3, F.z + sz * sd * 5.8 + fz * 0.3, 0.8);
+      p = { x: c.x, y: 1.7, z: c.z }; q = { x: F.x + fx * 0.6, y: 1.45, z: F.z + fz * 0.6 }; fov = 46;
+    } else if (S.k === 'face') {
+      const c = this.inTrack(F.x + fx * 12.5 + sx * sd * 1.4, F.z + fz * 12.5 + sz * sd * 1.4, 0.8);
+      p = { x: c.x, y: 1.55, z: c.z }; q = { x: F.x + fx * 3, y: 1.3, z: F.z + fz * 3 }; fov = 34;
+    } else { // roue : caméra fixée au char, à l'extérieur de la roue, qui regarde vers les chevaux
+      const sh = Math.sin(T * 47) * 0.008 * clamp(F.v / 15, 0, 1);
+      p = { x: F.x + sx * sd * 1.33 - fx * 0.5, y: 0.55 + sh, z: F.z + sz * sd * 1.33 - fz * 0.5 }; q = { x: F.x + fx * 8 + sx * sd * 0.9, y: 0.8, z: F.z + fz * 8 + sz * sd * 0.9 }; fov = 74;
+    }
+    return { p, q, fov };
+  }
+  // ---------- le réalisateur ----------
+  // vérifie un plan (au début, au milieu et à la fin) ; une caméra fixe essaie plusieurs emplacements
+  fix(S) {
+    const mid = (S.t0 + S.t1) / 2, ts = [S.t0 + 0.05, mid, S.t1 - 0.05];
+    const good = () => ts.filter(t => { const c = this.camAt(S, t); return this.sees(c.p, c.q); }).length >= 2;
+    if (S.k === 'sol' || S.k === 'tribune') {
+      const F = this.pose(S.f, S.tE ?? mid) || this.pose(S.f, S.t0); if (!F) return false; const tc = trackCoord(F.x, F.z), y = S.k === 'sol' ? 0.32 : TR.city ? 3.2 : 4.5;
+      const tries = S.k === 'sol' ? [[7, 3.2], [7, -3.2], [10, 4], [10, -4], [5, 5], [5, -5]] : TR.city ? [[-3, tc.off > 0 ? -1 : 1], [6, tc.off > 0 ? -1 : 1], [-3, tc.off > 0 ? 1 : -1]] : [[-3, 9], [6, 9], [-12, 9]];
+      for (const [ds, o] of tries) {
+        const off = S.k === 'sol' ? clamp(tc.off + o, TR.lo + 0.8, TR.hi - 0.8) : TR.city ? (o > 0 ? TR.hi - 0.6 : TR.lo + 0.6) : TR.hi - 0.6;
+        const pt = trPt(tc.s + ds, off); S.P = { x: pt.x, y, z: pt.z };
+        if (Math.hypot(pt.x - F.x, pt.z - F.z) > 2.5 && good()) return true;
+      }
+      S.P = null; return false;
+    }
+    if (S.k === 'roue' && !this.pose(S.f, S.t1 - 0.05)) return false; // pas de caméra embarquée sur un char déjà disloqué
+    for (const sd of [S.sd || 1, -(S.sd || 1)]) { S.sd = sd; if (good()) return true; }
+    return false;
+  }
+  direct(shots) {
+    const out = [];
+    for (const S of shots) {
+      if (S.t1 - S.t0 < 0.25) continue;
+      let ok = this.fix(S);
+      for (const k of ['tribune', 'heli']) { if (ok) break; Object.assign(S, { k, P: null, sd: 1 }); ok = this.fix(S); }
+      if (!ok) Object.assign(S, { k: 'heli', P: null });
+      const prev = out[out.length - 1]; if (prev && prev.k === S.k && prev.f === S.f && !S.P && !prev.P) { prev.t1 = S.t1; continue; } // deux plans identiques : un seul
+      out.push(S);
+    }
+    return out;
+  }
+  // ---------- les trois séquences ----------
+  start() { // naufragium
     const g = this.g, c = this.crash; if (!this.ok()) return false;
-    const t0 = c.t - 3.5, t1 = Math.min(g.time, c.t + 3);
-    this.list = this.frames.filter(f => f.t >= t0 && f.t <= t1); if (this.list.length < 12) return false;
-    this.on = true; g.replay = this; this.pt = 0; this.dur = this.list[this.list.length - 1].t - this.list[0].t; this.ca = rnd(6.28);
+    const L = this.frames.filter(f => f.t >= c.t - 3.5 && f.t <= Math.min(g.time, c.t + 3)); if (L.length < 12) return false;
+    this.list = L; const T0 = L[0].t, T1 = L[L.length - 1].t, f = c.idx, sd = Math.random() < 0.5 ? 1 : -1;
+    const shots = this.direct([
+      { k: tvPick(['poursuite', 'face', 'tribune']), f, sd, t0: T0, t1: Math.max(T0 + 0.6, c.t - 1.9), spd: 0.6 },
+      { k: 'roue', f, sd, t0: Math.max(T0 + 0.6, c.t - 1.9), t1: c.t - 0.7, spd: 0.45 },
+      { k: 'sol', f, t0: c.t - 0.7, t1: c.t + 1.7, tE: c.t, spd: 0.35 },
+      { k: 'heli', f, sd, t0: c.t + 1.7, t1: T1 + 1, spd: 0.5 }]);
+    return this.begin(L, shots, 'Replay · naufragium de ' + esc(c.name));
+  }
+  startFinish(onEnd) { // arrivée : celle du vainqueur, ou l'arrivée serrée suivie du photo finish
+    const g = this.g, C = this.pfClip || this.winClip; if (!C || !this.finOK()) return false;
+    const L = this.list = C.list, T0 = L[0].t, T1 = L[L.length - 1].t, a = C.a, tE = this.crossT(a, L); if (tE == null) return false;
+    const me = [C.a, C.b].find(i => i != null && g.racers[i]?.ctrl === 'local'), f2 = C.k === 'pf' ? (me ?? C.b) : a, sd = Math.random() < 0.5 ? 1 : -1;
+    const shots = this.direct([
+      { k: tvPick(['tribune', 'heli']), f: a, sd, t0: T0, t1: tE - 3.3, spd: 0.85 },
+      { k: 'face', f: f2, sd, t0: tE - 3.3, t1: tE - 1.8, spd: 0.5 },
+      { k: 'roue', f: f2, sd: -sd, t0: tE - 1.8, t1: tE - 0.75, spd: 0.45 },
+      { k: 'sol', f: a, t0: tE - 0.75, t1: C.k === 'pf' ? tE + 0.01 : tE + 0.9, tE, spd: 0.35 },
+      ...(C.k === 'pf' ? [] : [{ k: 'poursuite', f: a, sd, t0: tE + 0.9, t1: T1 + 1, spd: 0.5 }])]);
+    let photo = null;
+    if (C.k === 'pf') { // l'écart réel, mesuré au moment où le premier franchit la ligne
+      const A = this.pose(a, tE, L), B = this.pose(C.b, tE, L), P = S_LINE + g.laps * LAP, m = B ? Math.max(0, P - B.p) : 0;
+      const ao = A ? trackCoord(A.x, A.z).off : 0, bo = B ? trackCoord(B.x, B.z).off : ao;
+      photo = { t: tE, a, b: C.b, m, s: B ? m / Math.max(4, B.v) : 0, off: (ao + bo) / 2, ao, bo };
+    }
+    return this.begin(L, shots, C.k === 'pf' ? 'Replay · arrivée serrée' : 'Replay · l’arrivée de ' + esc(g.racers[a].name), onEnd, photo);
+  }
+  begin(L, shots, title, onEnd = null, photo = null) {
+    const g = this.g; if (!shots.length) return false;
+    this.on = true; g.replay = this; this.list = L; this.shots = shots; this.si = 0; this.T = Math.max(L[0].t, shots[0].t0); this.hold = 0; this.photo = photo; this.onEnd = onEnd; this.padT = 0;
     // état réel, restauré à la fin
     this.save = { r: g.racers.map(r => [r.x, r.z, r.h, r.speed, r.lat, r.steer, r.whipT, r.throttle, r.throwT]),
-      d: g.debris.map(d => [d.o.position.clone(), d.o.quaternion.clone(), d.o.visible]), l: g.loose.map(l => [l.g.position.clone(), l.g.rotation.y, l.g.visible]) };
-    // doublures intactes des chars détruits pendant la séquence
-    for (const r of g.racers) if (r.crashed && this.list.some(f => f.r[r.idx])) {
+      d: g.debris.map(d => [d.o.position.clone(), d.o.quaternion.clone(), d.o.visible]), l: g.loose.map(l => [l.g.position.clone(), l.g.rotation.y, l.g.visible]), ghost: g.ghost?.c.root.visible };
+    if (g.ghost) g.ghost.c.root.visible = false;
+    // doublures intactes des chars détruits depuis
+    for (const r of g.racers) if (r.crashed && L.some(f => f.r[r.idx])) {
       const p = new Chariot(g, r.idx, { ...r.cfg, coats: r.horses.map(h => h.coat), ctrl: 'replay' }); p.root.visible = false; p.reins.visible = false; this.proxies.set(r.idx, p);
     }
-    $('rp').innerHTML = 'Replay · naufragium de ' + esc(c.name) + '<small>R ou Échap : revenir à la course</small>'; $('rp').classList.remove('hide');
-    document.body.classList.add('letterbox'); $('huds').style.visibility = 'hidden';
+    $('rp').innerHTML = title + '<small>Échap ou Entrée : passer</small>'; $('rp').classList.remove('hide');
+    document.body.classList.add('letterbox'); $('huds').style.visibility = 'hidden'; this.wipe(); this.cut(shots[0]);
     return true;
   }
-  update(dt) {
-    const g = this.g, L = this.list; this.pt += dt * 0.45;
-    if (this.pt >= this.dur + 0.5) return this.stop();
-    const T = L[0].t + this.pt; let i = 0; while (i < L.length - 2 && L[i + 1].t < T) i++;
-    const A = L[i], B = L[i + 1], k = clamp((T - A.t) / Math.max(1e-4, B.t - A.t), 0, 1), at = g.time + this.pt;
+  wipe() { const w = $('rpWipe'); w.classList.remove('go'); void w.offsetWidth; w.classList.add('go'); }
+  cut(S) { const c = TV_CAMS[S.k]; $('rpCam').innerHTML = (c[0] ? 'Cam ' + c[0] + ' · ' : '') + c[1]; $('rpCam').classList.remove('hide'); }
+  apply(T, dt) {
+    const g = this.g, L = this.list; let i = 0; while (i < L.length - 2 && L[i + 1].t < T) i++;
+    const A = L[i], B = L[i + 1] || A, k = clamp((T - A.t) / Math.max(1e-4, B.t - A.t), 0, 1), at = g.time + T - L[0].t;
     g.racers.forEach((r, j) => {
       const a = A.r[j], b = B.r[j], tg = this.proxies.get(j) || (r.crashed ? null : r); if (!tg) return;
-      if (!a || !b) { if (tg !== r) { tg.root.visible = false; tg.reins.visible = false; } return; }
+      if (!a || !b) { if (tg !== r) { tg.root.visible = false; tg.reins.visible = false; } else { tg.root.visible = false; tg.reins.visible = false; } return; }
       tg.root.visible = true; tg.reins.visible = true;
       tg.x = lerp(a[0], b[0], k); tg.z = lerp(a[1], b[1], k); tg.h = a[2] + wrapA(b[2] - a[2]) * k; tg.speed = lerp(a[3], b[3], k);
       tg.lat = a[4]; tg.steer = a[5]; tg.whipT = a[6]; tg.throttle = a[7]; tg.throwT = a[8];
-      tg.animate(dt * 0.45, at);
+      tg.animate(dt, at);
     });
     g.debris.forEach((d, j) => {
       const a = A.d[j], b = B.d[j]; if (!a || !b) { d.o.visible = false; return; }
@@ -5721,23 +5866,48 @@ class Replay {
     g.loose.forEach((l, j) => {
       const a = A.l[j], b = B.l[j]; if (!a || !b) { l.g.visible = false; return; }
       l.g.visible = true; l.g.position.set(lerp(a[0], b[0], k), 0, lerp(a[1], b[1], k)); l.g.rotation.set(0, a[2] + wrapA(b[2] - a[2]) * k, 0);
-      for (const h of l.horses) h.update(dt * 0.45, a[3], at);
+      for (const h of l.horses) h.update(dt, a[3], at);
     });
-    // caméra au bord de la piste, qui tourne lentement autour du point d'impact et suit le char condamné
-    const c = this.crash, cam = g.views[0].cam, p = this.proxies.get(c.idx), alive = p && p.root.visible;
-    const lx = alive ? p.x : c.x, lz = alive ? p.z : c.z; this.ca += dt * 0.22;
-    let px = c.x + Math.cos(this.ca) * 12, pz = c.z + Math.sin(this.ca) * 12;
-    const tc = trackCoord(px, pz); if (tc.off < TR.lo + 1 || tc.off > TR.hi - 1) { const q = trPt(tc.s, clamp(tc.off, TR.lo + 1, TR.hi - 1)); px = q.x; pz = q.z; }
-    cam.position.set(px, 2.3, pz); cam.lookAt(lx, 1.1, lz); g.dofFocus = Math.hypot(px - lx, pz - lz);
-    cam.fov = clamp(2 * Math.atan(6.5 / Math.max(1, Math.hypot(px - lx, pz - lz))) * 57.3, 16, 62); cam.updateProjectionMatrix();
+  }
+  look(c) {
+    const g = this.g, cam = g.views[0].cam; cam.position.set(c.p.x, c.p.y, c.p.z); cam.lookAt(c.q.x, c.q.y, c.q.z);
+    g.dofFocus = Math.hypot(c.q.x - c.p.x, c.q.y - c.p.y, c.q.z - c.p.z);
+    if (Math.abs(cam.fov - c.fov) > 0.05) { cam.fov = c.fov; cam.updateProjectionMatrix(); }
+  }
+  update(dt) {
+    this.padT = (this.padT || 0) + dt; if (this.padT > 0.8 && navigator.getGamepads?.().some(gp => gp?.buttons.some(b => b.pressed))) return this.stop(); // manette : un bouton passe le replay
+    if (this.hold > 0) { this.hold -= dt; if (this.hold <= 0) this.stop(); return; }
+    let S = this.shots[this.si]; const sp = S?.spd || 0.5; this.T += dt * sp;
+    while (S && this.T >= S.t1) { S = this.shots[++this.si]; if (S) this.cut(S); }
+    const ph = this.photo, end = this.list[this.list.length - 1].t;
+    if (ph && this.T >= ph.t) return this.photoFinish();
+    if (!S || this.T >= end + 0.3) return this.stop();
+    this.apply(Math.min(this.T, end), dt * sp);
+    this.look(this.camAt(S, this.T));
+  }
+  // image figée sur la ligne, vue de côté et d'en haut, en sépia ; l'écart est mesuré au moment où le premier passe
+  photoFinish() {
+    const g = this.g, ph = this.photo, A = g.racers[ph.a], B = g.racers[ph.b]; this.T = ph.t; this.apply(ph.t, 0); this.hold = 5;
+    // l'appareil se place du côté du vainqueur (il apparaît au premier plan), sauf s'il en est trop près
+    let side = ph.ao <= ph.bo ? TR.lo + 0.5 : TR.hi - 0.5; if (Math.abs(ph.ao - side) < 5) side = side < ph.off ? TR.hi - 0.5 : TR.lo + 0.5;
+    const P = trPt(S_LINE, side), Q = trPt(S_LINE, ph.off);
+    const d = Math.abs(ph.off - side) + 1; this.look({ p: { x: P.x, y: TR.city ? 5.5 : 7, z: P.z }, q: { x: Q.x, y: 0.7, z: Q.z }, fov: clamp(2 * Math.atan(6 / d) * 57.3, 24, 70) });
+    g.dofFocus = 200;
+    const c = g.composer; if (c?.grade) { const u = c.grade.uniforms; this.gsave = { sat: u.sat.value, con: u.con.value, vig: u.vig.value, lift: u.lift.value, tint: u.tint.value.getHex() }; u.sat.value = 0.14; u.con.value = 1.12; u.vig.value = 0.48; u.lift.value = 0.035; u.tint.value.set(0xf6e4c4); }
+    const dead = ph.m < 0.04, chip = r => `<span class="chip" style="background:${TEAMS[r.team].css}"></span>`;
+    $('pf').querySelector('.cap').innerHTML = `<b>Photo finish</b>${dead ? `<div>Ex æquo… les juges donnent l’avantage à <b>${esc(A.name)}</b></div>` : `<div>${chip(A)}<b>${esc(A.name)}</b> devance ${chip(B)}${esc(B.name)} de <b>${ph.m < 1 ? Math.round(ph.m * 100) + ' cm' : ph.m.toFixed(1).replace('.', ',') + ' m'}</b> (${ph.s.toFixed(2).replace('.', ',')} s)</div>`}`;
+    $('pf').classList.remove('hide'); this.cut({ k: 'photo' }); g.sound.burst?.('highpass', 2400, 0.05, 0.35); g.excite = 1.5;
   }
   stop() {
-    if (!this.on) return; const g = this.g, s = this.save; this.on = false; g.replay = null;
-    g.racers.forEach((r, j) => { [r.x, r.z, r.h, r.speed, r.lat, r.steer, r.whipT, r.throttle, r.throwT] = s.r[j]; if (!r.crashed) r.animate(0, g.time); });
+    if (!this.on) return; const g = this.g, s = this.save; this.on = false; g.replay = null; this.photo = null; this.hold = 0;
+    g.racers.forEach((r, j) => { [r.x, r.z, r.h, r.speed, r.lat, r.steer, r.whipT, r.throttle, r.throwT] = s.r[j]; if (!r.crashed) { r.root.visible = true; r.reins.visible = true; r.animate(0, g.time); } });
     g.debris.forEach((d, j) => { const a = s.d[j]; if (a) { d.o.position.copy(a[0]); d.o.quaternion.copy(a[1]); d.o.visible = a[2]; } });
     g.loose.forEach((l, j) => { const a = s.l[j]; if (a) { l.g.position.copy(a[0]); l.g.rotation.set(0, a[1], 0); l.g.visible = a[2]; } });
+    if (g.ghost && s.ghost != null) g.ghost.c.root.visible = s.ghost;
     for (const p of this.proxies.values()) p.dispose(); this.proxies.clear();
-    $('rp').classList.add('hide'); document.body.classList.remove('letterbox'); $('huds').style.visibility = '';
+    const c = g.composer; if (this.gsave && c?.grade) { const u = c.grade.uniforms, G = this.gsave; u.sat.value = G.sat; u.con.value = G.con; u.vig.value = G.vig; u.lift.value = G.lift; u.tint.value.set(G.tint); } this.gsave = null;
+    $('rp').classList.add('hide'); $('rpCam').classList.add('hide'); $('pf').classList.add('hide'); document.body.classList.remove('letterbox'); $('huds').style.visibility = ''; this.wipe();
+    const cb = this.onEnd; this.onEnd = null; cb?.();
   }
 }
 const PHOTO_FILTERS = [['naturel', null], ['sépia', { sat: 0.2, con: 1.08, tint: 0xffe0b0, vig: 0.55, lift: 0.02 }], ['noir et blanc', { sat: 0, con: 1.2, tint: 0xffffff, vig: 0.5, lift: 0 }],
@@ -6393,6 +6563,7 @@ class Game {
       const n = this.racers.filter(o => o.finished).length;
       if (n === 1 && this.mode !== 'demo') this.sound.fanfare();
       if (n === 1) this.victory(r);
+      if (this.mode === 'solo' || this.mode === 'local') this.replays.finished(r);
       this.hudFor(r, n === 1 ? 'Victoria !' : roman(n) + 'e place', 5);
     } else if (r.lap === this.laps && this.laps > 1) this.hudFor(r, 'Dernier tour !', 2);
     else if (r.lap > 1) this.hudFor(r, 'Tour ' + roman(r.lap), 1.5);
@@ -6558,6 +6729,9 @@ class Game {
     const res = this.ranking().map(r => ({ name: r.name, team: r.team, type: r.type, time: r.finished ? q2(r.finishTime) : null, crashed: r.crashed, lap: Math.max(1, Math.min(r.lap, this.laps)), i: r.idx, pid: r.pid || null, cs: Math.round(r.favScore || 0) }));
     if (this.mode === 'demo') { this.demo(); return; }
     if (this.mode === 'host') this.net.endRace(res);
+    // arrivée serrée : le replay et le photo finish passent avant le podium (Échap pour passer)
+    this.replays.flush();
+    if (this.replays.pfClip && !this.photo && this.replays.startFinish(() => this.showPodium(res))) return;
     this.showPodium(res);
   }
   showPodium(res) {
@@ -6569,6 +6743,7 @@ class Game {
     $('btnAgain').textContent = online ? 'Retour au salon' : this.kind === 'career' ? 'Course suivante' : 'Rejouer';
     $('btnAgain').classList.toggle('hide', this.mode === 'client');
     $('btnMenu').textContent = this.kind === 'career' ? 'Carrière' : 'Menu';
+    $('btnReplay').classList.toggle('hide', !this.replays.finOK());
     $('podium').classList.remove('hide');
     this.excite = 1.2;
     this.replays.stop(); if (this.photo) this.stopPhoto();
@@ -6826,7 +7001,7 @@ class Game {
     u.rays.value = k;
     const r = v.r, sp = r && !r.crashed && this.inRace && !this.replay && !this.photo && !this.paused && v.rig.mode === 0 ? r.speed / r.P.maxV : 0;
     u.blur.value = clamp((sp - 0.72) / 0.28, 0, 1) * 0.035 + (r && r.boost > 0 && sp > 0.5 ? 0.01 : 0);
-    if (c.bokeh) { const on = !!(this.replay || (this.photo && this.photo.dof)); c.bokeh.enabled = on; if (on) c.bokeh.uniforms.focus.value = this.dofFocus || 10; }
+    if (c.bokeh) { const on = !!((this.replay && !(this.replay.hold > 0)) || (this.photo && this.photo.dof)); c.bokeh.enabled = on; if (on) c.bokeh.uniforms.focus.value = this.dofFocus || 10; }
   }
   render() {
     const W = innerWidth, H = innerHeight, R = this.renderer;
@@ -6908,7 +7083,8 @@ $('vol').oninput = () => { settings.vol = +$('vol').value; game.sound.setVol(set
 $('musVol').oninput = () => { settings.mus = +$('musVol').value; game.sound.setMus(settings.mus); saveSettings(); };
 $('setParade').onchange = () => { settings.parade = $('setParade').checked; saveSettings(); };
 // le défilé se passe avec Entrée, Espace, Échap, un clic ou un bouton de manette
-addEventListener('keydown', e => { if (game.parade && ['Enter', 'NumpadEnter', 'Space', 'Escape'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); game.skipParade(); } }, true);
+addEventListener('keydown', e => { if (game.parade && ['Enter', 'NumpadEnter', 'Space', 'Escape'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); game.skipParade(); }
+  else if (game.replay && ['Enter', 'NumpadEnter', 'Space'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); game.replays.stop(); } }, true);
 $('paradeSkip').onclick = () => game.skipParade();
 $('btnResetKeys').onclick = () => { settings.binds = JSON.parse(JSON.stringify(DEFAULT_BINDS)); saveSettings(); ui.keyTable(); };
 $('keyTable').addEventListener('click', e => {
@@ -6933,6 +7109,7 @@ $('btnAgain').onclick = () => {
   if (game.mode === 'host') { game.net.backToLobby(); game.toMenu(); ui.showLobby(true, game.net.code); game.net.lobbySig = ''; game.net.onChange(); }
   else (game.again || (() => ui.go()))();
 };
+$('btnReplay').onclick = () => { $('podium').classList.add('hide'); if (!game.replays.startFinish(() => $('podium').classList.remove('hide'))) $('podium').classList.remove('hide'); };
 $('btnMenu').onclick = () => { if (game.mode === 'host' || game.mode === 'client') game.leaveOnline(''); else { const k = game.kind; game.toMenu(); if (k === 'career') ui.career(); } };
 // ---------- atelier : boutons, aperçu, rotation de la caméra ----------
 $('atTabs').onclick = e => { const b = e.target.closest('[data-at]'); if (b) { ui.at.tab = b.dataset.at; ui.atRender(); } };
