@@ -1,0 +1,15 @@
+{
+  "name": "auriga-meshy",
+  "version": "1.0.0",
+  "description": "Préparation des modèles Meshy pour Auriga",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "meshoptimizer": "^0.22.0"
+  }
+}

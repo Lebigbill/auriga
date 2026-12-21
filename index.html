@@ -1856,6 +1856,147 @@ class HorseHair {
   }
 }
 
+// =====================================================================
+//  MODÈLES RÉALISTES : cheval et aurige générés avec Meshy (maillages texturés d'environ 30 000 triangles),
+//  recalés hors ligne sur les squelettes du jeu (voir outils/meshy/). Ils sont chargés au démarrage ;
+//  si le chargement échoue (fichier ouvert hors serveur, réseau coupé), le jeu garde les modèles sculptés.
+// =====================================================================
+const REAL = {
+  horse: null, driver: null,
+  async load() {
+    const [h, d] = await Promise.allSettled([loadRealHorse(), loadRealDriver()]);
+    if (h.status === 'fulfilled') this.horse = h.value; else console.warn('Cheval réaliste indisponible :', h.reason);
+    if (d.status === 'fulfilled') this.driver = d.value; else console.warn('Aurige réaliste indisponible :', d.reason);
+  },
+};
+const realTex = (url, srgb) => new Promise((ok, ko) => new THREE.TextureLoader().load(url, t => {
+  t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t);
+}, undefined, ko));
+const realBin = url => fetch(url).then(r => { if (!r.ok) throw new Error(url + ' : ' + r.status); return r.arrayBuffer(); });
+// lecture d'un binaire « AUR » : en-tête, puis tableaux consécutifs (alignés)
+function binReader(buf) {
+  let o = 0;
+  return {
+    get o() { return o; },
+    u32() { const v = new DataView(buf).getUint32(o, true); o += 4; return v; },
+    tag() { const s = String.fromCharCode(...new Uint8Array(buf, o, 4)); o += 4; return s; },
+    align(k) { o = Math.ceil(o / k) * k; },
+    json(n) { const v = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, o, n))); o += n; return v; },
+    take(T, n) { o = Math.ceil(o / T.BYTES_PER_ELEMENT) * T.BYTES_PER_ELEMENT; const a = new T(buf, o, n); o += a.byteLength; return a; },
+  };
+}
+async function loadRealHorse() {
+  const [buf, map, nrm, rough] = await Promise.all([realBin('modeles/cheval.bin'), realTex('modeles/cheval_couleur.jpg', true), realTex('modeles/cheval_normale.jpg'), realTex('modeles/cheval_rugosite.jpg')]);
+  const B = binReader(buf); if (B.tag() !== 'AUR1') throw new Error('cheval.bin : format inconnu');
+  const nv = B.u32(), n = [B.u32(), B.u32(), B.u32()];
+  const A = {
+    position: new THREE.BufferAttribute(B.take(Float32Array, nv * 3), 3), normal: new THREE.BufferAttribute(B.take(Int16Array, nv * 3), 3, true),
+    uv: new THREE.BufferAttribute(B.take(Uint16Array, nv * 2), 2, true), skinIndex: new THREE.BufferAttribute(B.take(Uint8Array, nv * 4), 4),
+    skinWeight: new THREE.BufferAttribute(B.take(Uint8Array, nv * 4), 4, true), color: new THREE.BufferAttribute(B.take(Uint8Array, nv * 4), 4, true),
+    ao: new THREE.BufferAttribute(B.take(Uint8Array, nv), 1, true),
+  };
+  B.align(4);
+  // trois niveaux de détail : mêmes sommets, triangles simplifiés (30 000, 9 000, 3 000)
+  const geo = n.map(k => {
+    const g = new THREE.BufferGeometry(); for (const a in A) g.setAttribute(a, A[a]);
+    g.setIndex(new THREE.BufferAttribute(B.take(Uint16Array, k), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
+  });
+  return { geo, map, nrm, rough };
+}
+// aurige : maillage remis hors ligne dans la pose de repos du jeu (bras le long du corps) et pondéré sur les 17 os de HUMAN ;
+// les articulations sont celles de Meshy (mêmes noms, mêmes parents), si bien que les poses, la chute et les rênes fonctionnent à l'identique
+async function loadRealDriver() {
+  const [buf, map, nrm, rough] = await Promise.all([realBin('modeles/aurige.bin'), realTex('modeles/aurige_couleur.jpg', true), realTex('modeles/aurige_normale.jpg'), realTex('modeles/aurige_rugosite.jpg')]);
+  const B = binReader(buf); if (B.tag() !== 'AURD') throw new Error('aurige.bin : format inconnu');
+  const ml = B.u32(), nv = B.u32(), n = [B.u32(), B.u32(), B.u32()], meta = B.json(ml);
+  const A = {
+    position: new THREE.BufferAttribute(B.take(Float32Array, nv * 3), 3), normal: new THREE.BufferAttribute(B.take(Int16Array, nv * 3), 3, true),
+    uv: new THREE.BufferAttribute(B.take(Uint16Array, nv * 2), 2, true), skinIndex: new THREE.BufferAttribute(B.take(Uint8Array, nv * 4), 4),
+    skinWeight: new THREE.BufferAttribute(B.take(Uint8Array, nv * 4), 4, true),
+  };
+  B.align(4);
+  const geo = n.map(k => {
+    const g = new THREE.BufferGeometry(); for (const a in A) g.setAttribute(a, A[a]);
+    g.setIndex(new THREE.BufferAttribute(B.take(Uint16Array, k), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
+  });
+  const J = meta.J, SK = makeSkeletonDef(HUMAN.SK.defs.map(d => ({ name: d.name, parent: d.parent, pos: J[d.name] })));
+  return { geo, map, nrm, rough, J, SK, eye: meta.eye, cap: meta.cap, grip: meta.grip };
+}
+// matière de l'aurige : la tunique (blanche sur la texture Meshy) prend la couleur de l'équipe, le reste est gardé tel quel
+const realDrvCache = {};
+function realDriverMaterial(color) {
+  if (realDrvCache[color]) return realDrvCache[color];
+  const R = REAL.driver, U = { uTeam: { value: new THREE.Color(color) }, uNeck: { value: R.J.neck[1] + 0.03 } };
+  const m = new THREE.MeshPhysicalMaterial({ map: R.map, normalMap: R.nrm, roughnessMap: R.rough, roughness: 1, metalness: 0, sheen: 0.35, sheenRoughness: 0.6,
+    sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.4), envMapIntensity: 0.7 });
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n      varying vec3 vBind;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\n      vBind = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n      varying vec3 vBind; uniform vec3 uTeam; uniform float uNeck;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        vec3 tx = diffuseColor.rgb; float l = dot(tx, vec3(0.2126, 0.7152, 0.0722));
+        float mx = max(tx.r, max(tx.g, tx.b)), sat = (mx - min(tx.r, min(tx.g, tx.b))) / max(mx, 1e-4);
+        float cloth = smoothstep(0.2, 0.35, l) * (1.0 - smoothstep(0.2, 0.3, sat)) * (1.0 - smoothstep(uNeck - 0.02, uNeck + 0.02, vBind.y));
+        diffuseColor.rgb = mix(tx, uTeam * (l / 0.82), cloth);
+      }`);
+  };
+  m.customProgramCacheKey = () => 'realdrv';
+  return realDrvCache[color] = m;
+}
+// robe du cheval réaliste : la texture Meshy (baie) est recolorée pour chaque robe en gardant son relief
+// (muscles, poil, reflets) ; les extrémités noires, les sabots, les yeux et le bout du nez sont repérés à part.
+const realCoatCache = {};
+function realCoatMaterial(key, face = 1, sockF = 0, sockH = 0) {
+  const ck = [key, face, sockF, sockH].join('|'); if (realCoatCache[ck]) return realCoatCache[ck];
+  const R = REAL.horse, D = COAT_DEF[key] || COAT_DEF.bai;
+  const m = new THREE.MeshPhysicalMaterial({ map: R.map, normalMap: R.nrm, roughnessMap: R.rough, roughness: 0.92, metalness: 0, vertexColors: true,
+    sheen: 0.55, sheenRoughness: 0.5, sheenColor: D.sheen, clearcoat: 0.1, clearcoatRoughness: 0.45, envMapIntensity: 0.75 });
+  const v3 = p => new THREE.Vector3(...p);
+  const U = { uBase: { value: new THREE.Color(D.base) }, uPoints: { value: new THREE.Color(D.points) }, uDap: { value: new THREE.Color(D.dapple) }, uDapA: { value: D.dap },
+    uChroma: { value: key === 'bai' || key === 'alezan' ? 0.75 : 0 }, uSockF: { value: sockF }, uSockH: { value: sockH },
+    uFace: { value: face }, uTexB: { value: new THREE.Vector3(0.2473, 0.0649, 0.0123) }, uEyeL: { value: v3(HORSE.EYE(1)) }, uEyeR: { value: v3(HORSE.EYE(-1)) } };
+  m.userData.U = U;
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n      attribute float ao; varying float vAO; varying vec3 vBind;')
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\n      vAO = ao; vBind = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying float vAO; varying vec3 vBind; uniform vec3 uBase, uPoints, uDap, uTexB, uEyeL, uEyeR; uniform float uDapA, uChroma, uSockF, uSockH, uFace;
+      float h31(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }`)
+      .replace('#include <color_fragment>', `
+      vec4 mk = vColor; vec3 tx = diffuseColor.rgb;
+      const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
+      float l = dot(tx, LW), lB = dot(uTexB, LW);
+      float pts = 1.0 - smoothstep(0.012, 0.035, l);   // extrémités noires de la texture
+      vec3 body = mix(uBase * min(l / lB, 1.8), tx * (uBase / uTexB) * min(1.0, 1.8 * lB / max(l, 1e-4)), uChroma);
+      vec3 cc = mix(body, uPoints * clamp(l / 0.0054, 0.3, 2.5), pts);
+      if (uDapA > 0.0) { // gris pommelé
+        vec3 q = vBind * vec3(13.0, 13.0, 11.0), ce = floor(q); float f1 = 9.0;
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) for (int k = -1; k <= 1; k++) {
+          vec3 c = ce + vec3(float(i), float(j), float(k)); vec3 o = vec3(h31(c), h31(c + 5.3), h31(c + 9.1));
+          f1 = min(f1, length(q - c - o));
+        }
+        float spot = (1.0 - smoothstep(0.22, 0.78, f1 + (mk.g - 0.5) * 0.4)) * (0.55 + 0.45 * h31(ce + 2.7));
+        float bodyM = smoothstep(0.62, 0.9, vBind.y) * (1.0 - smoothstep(1.05, 1.25, vBind.z)) * (1.0 - pts);
+        cc = mix(cc, uDap * min(l / lB, 1.8), spot * bodyM * uDapA * 0.8);
+      }
+      // gardés tels quels : liste blanche (absente sur certains chevaux), sabots, globe de l'œil
+      float eye = 1.0 - smoothstep(0.016, 0.024, min(length(vBind - uEyeL), length(vBind - uEyeR)));
+      float keep = max(smoothstep(0.22, 0.4, l) * uFace * (1.0 - eye), 1.0 - smoothstep(0.085, 0.11, vBind.y));
+      keep = max(keep, eye * (1.0 - smoothstep(0.03, 0.08, l)));
+      cc = mix(cc, tx, keep);
+      // balzanes
+      float nz = h31(floor(vBind * 60.0)) * 0.03, sh = vBind.z > 0.0 ? uSockF : uSockH;
+      float white = (1.0 - smoothstep(sh - 0.02, sh + 0.02, mk.a * 0.5 + nz)) * step(0.01, sh) * step(mk.a, 0.999);
+      cc = mix(cc, vec3(0.8, 0.78, 0.74), white);
+      diffuseColor.rgb = cc * mix(0.72, 1.0, vAO);`)
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n      if (any(isnan(gl_FragColor.rgb)) || any(isinf(gl_FragColor.rgb))) gl_FragColor.rgb = vec3(0.04); gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(40.0));');
+  };
+  m.customProgramCacheKey = () => 'realcoat';
+  return realCoatCache[ck] = m;
+}
+
 // ---------- Allures : pas, trot, galop (rotations des articulations autour de la pose debout) ----------
 const GAITS2 = {
   walk: { offs: [0.25, 0.75, 0, 0.5], duty: 0.62, A: 0.24 },
@@ -1870,11 +2011,14 @@ class Horse {
     // marques blanches : liste / étoile / rien, balzanes
     const face = r < 0.35 ? 2 : r < 0.65 ? 1 : 0, sockF = (r * 7) % 1 < 0.4 ? rnd(0.1, 0.24) : 0, sockH = (r * 13) % 1 < 0.45 ? rnd(0.1, 0.3) : 0;
     this.root = new THREE.Group();
-    this.hiOK = o.lo !== true && HORSE.ready(false); this.lv = this.gl = this.hiOK ? 0 : 1;
-    const inst = skinnedInstance(HORSE.geometry(this.gl), [coatMaterial(this.coat, this.coat === 'gris' ? 0 : face, sockF, sockH), HOOF_MAT], HORSE.SK);
+    // cheval réaliste (Meshy) s'il est chargé, sinon cheval sculpté
+    const RH = this.real = o.real !== false ? REAL.horse : null;
+    this.hiOK = RH ? true : o.lo !== true && HORSE.ready(false); this.lv = this.gl = this.hiOK && o.lo !== true ? 0 : 1;
+    const inst = RH ? skinnedInstance(RH.geo[this.gl], realCoatMaterial(this.coat, face > 0 ? 1 : 0, sockF, sockH), HORSE.SK)
+      : skinnedInstance(HORSE.geometry(this.gl), [coatMaterial(this.coat, this.coat === 'gris' ? 0 : face, sockF, sockH), HOOF_MAT], HORSE.SK);
     this.mesh = inst.mesh; this.B = inst.B; this.mesh.castShadow = true; this.mesh.receiveShadow = true; this.root.add(this.mesh);
     const hb = this.B.head, rel = p => new THREE.Vector3(p[0] - HORSE.J.head[0], p[1] - HORSE.J.head[1], p[2] - HORSE.J.head[2]);
-    for (const s of [1, -1]) { const e = new THREE.Mesh(HORSE_EYE_GEO, HEYE_MAT); e.position.copy(rel(HORSE.EYE(s))); e.rotation.y = s * Math.PI / 2; hb.add(e); }
+    if (!RH) for (const s of [1, -1]) { const e = new THREE.Mesh(HORSE_EYE_GEO, HEYE_MAT); e.position.copy(rel(HORSE.EYE(s))); e.rotation.y = s * Math.PI / 2; hb.add(e); }
     this.bit = new THREE.Object3D(); this.bit.position.copy(rel(HORSE.H(0.53, -0.09))); hb.add(this.bit);
     const tk = horseTack(), th = new THREE.Mesh(tk.head, TACK_MAT), tb = new THREE.Mesh(tk.body, TACK_MAT); th.castShadow = tb.castShadow = true; hb.add(th); this.B.chest.add(tb); this.tack = [th, tb];
     if (o.plume !== undefined) { const pl = new THREE.Mesh(PLUME_GEO, plumeMat(o.plume)); pl.position.copy(rel(HORSE.H(-0.02, 0.06))); pl.rotation.x = -0.5; pl.castShadow = true; hb.add(pl); }
@@ -1888,9 +2032,12 @@ class Horse {
   }
   // niveau de détail : 0 = proche (tout), 1 = moyen (maillage allégé), 2 = loin (maillage lointain), 3 = très loin (crins quasi figés)
   setDetail(lv, hairFrac = 1, hairShadow = true) {
-    if (lv === 0 && !this.hiOK) { if (HORSE.ready(false)) this.hiOK = true; else lv = 1; }
-    let g = Math.min(lv, 2); if (g === 2 && !HORSE.ready(2)) g = 1;
-    if (g !== this.gl) { this.mesh.geometry = HORSE.geometry(g); this.gl = g; }
+    if (this.real) { const g = Math.min(lv, 2); if (g !== this.gl) { this.mesh.geometry = this.real.geo[g]; this.gl = g; } }
+    else {
+      if (lv === 0 && !this.hiOK) { if (HORSE.ready(false)) this.hiOK = true; else lv = 1; }
+      let g = Math.min(lv, 2); if (g === 2 && !HORSE.ready(2)) g = 1;
+      if (g !== this.gl) { this.mesh.geometry = HORSE.geometry(g); this.gl = g; }
+    }
     this.lv = lv; for (const m of this.tack) { m.visible = lv < 3; m.castShadow = lv < 2; }
     if (this.hair) {
       const f = [1, 0.25, 0.05, 0.02][lv] * hairFrac; this.hair.mesh.visible = f > 0.01; if (f > 0.01) this.hair.setLOD(f);
@@ -2269,6 +2416,13 @@ const eyeMats = IRIS.map(([c1, c2, c3]) => new THREE.MeshPhysicalMaterial({ roug
   }) }));
 const HELMET_MAT = (() => { const m = LEATHER_MAT.clone(); m.color.set(0x6a4426); m.onBeforeCompile = LEATHER_MAT.onBeforeCompile; m.customProgramCacheKey = () => 'leather'; return m; })();
 const HUMAN_EYE_GEO = new THREE.SphereGeometry(0.0118, 28, 20);
+// place le casque sculpté (repère de la tête de HUMAN) sur la calotte de l'aurige réaliste : même centre, un peu plus large qu'elle
+function realHelmFit(hw, RD) {
+  const g = helmetGeo(true); if (!g.boundingBox) g.computeBoundingBox(); const hb = g.boundingBox, c = RD.cap, J = RD.J;
+  const s = Math.max((c.max[0] - c.min[0]) / (hb.max.x - hb.min.x), (c.max[2] - c.min[2]) / (hb.max.z - hb.min.z)) * 1.06;
+  hw.scale.setScalar(s);
+  hw.position.set((c.max[0] + c.min[0]) / 2 - J.head[0] - s * (hb.max.x + hb.min.x) / 2, c.max[1] + 0.008 - J.head[1] - s * hb.max.y, (c.max[2] + c.min[2]) / 2 - J.head[2] - s * (hb.max.z + hb.min.z) / 2);
+}
 // casque de cuir (cassis), rigide sur la tête
 const HELMET_GEO_ = [];
 const helmetGeo = (lo = false) => HELMET_GEO_[+lo] || (HELMET_GEO_[+lo] = (() => {
@@ -2288,23 +2442,37 @@ const helmetGeo = (lo = false) => HELMET_GEO_[+lo] || (HELMET_GEO_[+lo] = (() =>
 class Driver {
   constructor(teamIdx = 0, o = {}) {
     const face = o.face ?? (teamIdx % HUMAN.FACES.length), fv = HUMAN.FACES[face];
-    const cloth = clothMat(o.cloth ?? [0x9c1c14, 0x1f4f9a, 0x2f7a2a, 0xe8e2d0, 0xc8961e, 0x222020][teamIdx % 6]), skin = skinMaterial(face);
-    const mats = [skin, cloth, LEATHER_MAT, skinMaterial(face, 1)];
-    this.root = new THREE.Group();
-    this.face = face; this.hiOK = !o.lo && HUMAN.ready(face, 'body', false) && HUMAN.ready(face, 'head', false); this.lv = this.gl = this.hiOK ? 0 : 1;
-    const geoB = HUMAN.geometry(face, 'body', this.gl), geoH = HUMAN.geometry(face, 'head', this.gl);
-    const bones = buildBones(HUMAN.SK), mesh = new THREE.SkinnedMesh(geoB, mats);
-    mesh.add(bones[0]); mesh.updateMatrixWorld(true); const skel = new THREE.Skeleton(bones); mesh.bind(skel, mesh.matrixWorld);
-    const meshH = new THREE.SkinnedMesh(geoH, mats); meshH.bind(skel, mesh.matrixWorld);
-    for (const m of [mesh, meshH]) { m.castShadow = true; m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.3); m.boundingBox = new THREE.Box3(new THREE.Vector3(-0.5, -0.05, -0.4), new THREE.Vector3(0.5, 1.85, 0.5)); m.frustumCulled = false; this.root.add(m); }
+    const clothC = o.cloth ?? [0x9c1c14, 0x1f4f9a, 0x2f7a2a, 0xe8e2d0, 0xc8961e, 0x222020][teamIdx % 6];
+    this.root = new THREE.Group(); this.face = face;
+    // aurige réaliste (Meshy) s'il est chargé, sinon aurige sculpté (corps + tête)
+    const RD = this.real = o.real !== false ? REAL.driver : null, J = this.J = RD ? RD.J : HUMAN.J;
+    let mesh, meshH = null, bones;
+    if (RD) {
+      this.hiOK = true; this.lv = this.gl = o.lo ? 1 : 0;
+      ({ mesh, bones } = skinnedInstance(RD.geo[this.gl], realDriverMaterial(clothC), RD.SK));
+    } else {
+      const cloth = clothMat(clothC), skin = skinMaterial(face), mats = [skin, cloth, LEATHER_MAT, skinMaterial(face, 1)];
+      this.hiOK = !o.lo && HUMAN.ready(face, 'body', false) && HUMAN.ready(face, 'head', false); this.lv = this.gl = this.hiOK ? 0 : 1;
+      const geoB = HUMAN.geometry(face, 'body', this.gl), geoH = HUMAN.geometry(face, 'head', this.gl);
+      bones = buildBones(HUMAN.SK); mesh = new THREE.SkinnedMesh(geoB, mats);
+      mesh.add(bones[0]); mesh.updateMatrixWorld(true); const skel = new THREE.Skeleton(bones); mesh.bind(skel, mesh.matrixWorld);
+      meshH = new THREE.SkinnedMesh(geoH, mats); meshH.bind(skel, mesh.matrixWorld);
+    }
+    for (const m of [mesh, meshH]) { if (!m) continue; m.castShadow = true; m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.3); m.boundingBox = new THREE.Box3(new THREE.Vector3(-0.5, -0.05, -0.4), new THREE.Vector3(0.5, 1.85, 0.5)); m.frustumCulled = false; this.root.add(m); }
     this.mesh = mesh; this.meshH = meshH; this.B = Object.fromEntries(bones.map(b => [b.name, b]));
-    const hb = this.B.head, J = HUMAN.J, rel = p => new THREE.Vector3(p[0] - J.head[0], p[1] - J.head[1], p[2] - J.head[2]);
+    const hb = this.B.head, rel = p => new THREE.Vector3(p[0] - J.head[0], p[1] - J.head[1], p[2] - J.head[2]);
     this.eyes = [];
-    for (const s of [1, -1]) { const e = new THREE.Mesh(HUMAN_EYE_GEO, eyeMats[fv.eye]); e.position.copy(rel(HUMAN.F(0.032 * s, -0.002, 0.0705))); e.rotation.y = -Math.PI / 2; hb.add(e); this.eyes.push(e); }
-    const helm = this.helm = new THREE.Mesh(helmetGeo(!this.hiOK), HELMET_MAT); helm.castShadow = true; hb.add(helm);
-    this.head = new THREE.Object3D(); this.head.position.copy(rel(HUMAN.F(0, 0.0, 0.07))); hb.add(this.head);
+    if (!RD) for (const s of [1, -1]) { const e = new THREE.Mesh(HUMAN_EYE_GEO, eyeMats[fv.eye]); e.position.copy(rel(HUMAN.F(0.032 * s, -0.002, 0.0705))); e.rotation.y = -Math.PI / 2; hb.add(e); this.eyes.push(e); }
+    // couvre-chef : le casque sculpté (et le cimier) ; sur l'aurige réaliste, ajusté à sa calotte de cuir et montré seulement s'il est de métal
+    const hw = this.hw = new THREE.Group(); hb.add(hw);
+    const helm = this.helm = new THREE.Mesh(helmetGeo(RD ? true : !this.hiOK), HELMET_MAT); helm.castShadow = true; hw.add(helm);
+    if (RD) { helm.visible = false; realHelmFit(hw, RD); }
+    this.head = new THREE.Object3D(); this.head.position.copy(RD ? rel(RD.eye) : rel(HUMAN.F(0, 0.0, 0.07))); hb.add(this.head);
     this.upper = this.B.chest;
-    const mk = k => { const hand = new THREE.Object3D(); hand.position.set(...vsub(vlerp(J['hd' + k], J['hx' + k], 0.55), J['hd' + k])); hand.position.z += 0.03; this.B['hd' + k].add(hand); return { sh: this.B['ua' + k], el: this.B['fa' + k], hand }; };
+    const mk = k => {
+      const hand = new THREE.Object3D(); // point de prise des rênes : creux du poing
+      if (RD) hand.position.set(...vsub(RD.grip[k], J['hd' + k])); else { hand.position.set(...vsub(vlerp(J['hd' + k], J['hx' + k], 0.55), J['hd' + k])); hand.position.z += 0.03; }
+      this.B['hd' + k].add(hand); return { sh: this.B['ua' + k], el: this.B['fa' + k], hand }; };
     this.L = mk('L'); this.R = mk('R'); this.handL = this.L.hand; this.handR = this.R.hand;
     const whip = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.011, 0.9, 6).translate(0, 0.45, 0), new THREE.MeshStandardMaterial({ color: 0x3a2414, roughness: 0.6 }));
     whip.rotation.x = 2.5; whip.position.z = 0.02; this.R.hand.add(whip); this.whip = whip;
@@ -2312,6 +2480,11 @@ class Driver {
   }
   // 0 : détaillé (près), 1 : allégé, 2 et plus : lointain
   setDetail(lv) {
+    if (this.real) {
+      const g = Math.min(lv, 2); this.lv = lv; if (g !== this.gl) { this.mesh.geometry = this.real.geo[g]; this.gl = g; }
+      const hg = g === 0 && HELMET_GEO_[0] ? HELMET_GEO_[0] : helmetGeo(true); if (this.helm.geometry !== hg) this.helm.geometry = hg; // casque détaillé une fois construit
+      return;
+    }
     if (lv === 0 && !this.hiOK) { if (HUMAN.ready(this.face, 'body', false) && HUMAN.ready(this.face, 'head', false)) this.hiOK = true; else lv = 1; }
     let g = Math.min(lv, 2); if (g === 2 && !(HUMAN.ready(this.face, 'body', 2) && HUMAN.ready(this.face, 'head', 2))) g = 1;
     this.lv = lv; if (g === this.gl) return;
@@ -2331,7 +2504,7 @@ class Driver {
     B.uaR.rotation.set(-0.85 - bob - w * 1.9 - j * 2.5, 0, 0.12 - w * 0.3); B.faR.rotation.set(-0.95 + w * 0.7 + j * 0.8, 0, 0); B.hdR.rotation.set(0.25, 0, 0);
     // jambes fléchies, appui sur la caisse
     for (const k of ['L', 'R']) { B['th' + k].rotation.x = -0.28; B['sh' + k].rotation.x = 0.45; B['ft' + k].rotation.x = -0.17; }
-    B.pelvis.position.y = HUMAN.J.pelvis[1] - 0.04 + Math.abs(Math.sin(t * 4.5)) * 0.008;
+    B.pelvis.position.y = this.J.pelvis[1] - (this.real ? 0.005 : 0.04) + Math.abs(Math.sin(t * 4.5)) * 0.008;
     // clignement des yeux
     this.blink -= dt; const bl = this.blink < 0.12 ? 0.15 : 1; if (this.blink < 0) this.blink = 2 + Math.random() * 4;
     for (const e of this.eyes) e.scale.y = bl;
@@ -2945,8 +3118,8 @@ const LOOK = (() => {
   })());
   function gear(ch, L) {
     const mt = metal(L.mt === 'fer' ? 'bronze' : L.mt), d = ch.driver;
-    if (L.hm !== 'cuir') d.helm.material = metal(L.hm);
-    if (L.cr) { const m = new THREE.Mesh(CREST_GEO, plumeMat(colOf(PLUMES, L.pl, ch.team))); m.castShadow = true; d.B.head.add(m); }
+    if (L.hm !== 'cuir') { d.helm.material = metal(L.hm); d.helm.visible = true; }
+    if (L.cr) { const m = new THREE.Mesh(CREST_GEO, plumeMat(colOf(PLUMES, L.pl, ch.team))); m.castShadow = true; d.hw.add(m); }
     if (L.ph) { const g = phalGeo(); if (g) for (const h of ch.horses) { const m = new THREE.Mesh(g, mt); m.castShadow = true; h.B.chest.add(m); h.tack.push(m); } }
   }
   return { CATS, CAT, DEF, PRESETS, STYLES, PAINTS, ACCENTS, METALS, PLUMES, fix, random, price, locked, item, cab, skinMat, wheel, dress, gear, metal, wood, icon, cleanText, colOf, css, CLOTH_U, plume: (L, team) => colOf(PLUMES, L.pl, team) };
@@ -2957,9 +3130,10 @@ const LOOK = (() => {
 // Ensuite, pièce par pièce aux moments calmes : versions lointaines, puis détaillées.
 const MODELS = {
   queue: null, calm: null, hi: false,
-  farSteps() { return [() => HORSE.geometry(2), () => HUMAN.geometry(0, 'body', 2), ...[0, 1, 2].map(f => () => HUMAN.geometry(f, 'head', 2))]; },
-  hiSteps() { return [() => HORSE.geometry(false), () => HUMAN.geometry(0, 'body', false), ...[0, 1, 2].map(f => () => HUMAN.geometry(f, 'head', false)), () => helmetGeo(false)]; },
-  ready() { return HORSE.ready(false) && HUMAN.ready(0, 'body', false) && [0, 1, 2].every(f => HUMAN.ready(f, 'head', false)); },
+  // (les modèles réalistes, s'ils sont chargés, remplacent les versions sculptées : rien à construire pour eux)
+  farSteps() { return [...REAL.horse ? [] : [() => HORSE.geometry(2)], ...REAL.driver ? [] : [() => HUMAN.geometry(0, 'body', 2), ...[0, 1, 2].map(f => () => HUMAN.geometry(f, 'head', 2))]]; },
+  hiSteps() { return [...REAL.horse ? [] : [() => HORSE.geometry(false)], ...REAL.driver ? [] : [() => HUMAN.geometry(0, 'body', false), ...[0, 1, 2].map(f => () => HUMAN.geometry(f, 'head', false))], () => helmetGeo(false)]; },
+  ready() { return (REAL.horse || HORSE.ready(false)) && (REAL.driver || HUMAN.ready(0, 'body', false) && [0, 1, 2].every(f => HUMAN.ready(f, 'head', false))); },
   background(hi = true, delay = 1200) {
     if (!this.queue) {
       this.queue = this.farSteps();
@@ -6183,6 +6357,9 @@ class Game {
 let game;
 PROF.init();
 await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30))); // affiche l'écran de chargement pendant la sculpture des modèles
+// chevaux et auriges réalistes : on les attend au plus 25 s, sinon on garde les modèles sculptés
+$('load').textContent = 'Arrivée des chevaux et des auriges…';
+await Promise.race([REAL.load().catch(e => console.warn('Modèles réalistes indisponibles :', e)), new Promise(r => setTimeout(r, 25000))]);
 try { game = new Game(); } catch (e) { $('load').textContent = 'WebGL est indisponible sur cet appareil : ' + e.message; throw e; }
 $('load').remove();
 // versions détaillées des modèles : construites aux moments calmes (menu, compte à rebours, podium)

@@ -7,6 +7,8 @@ Course de chars romains en 3D, jouable dans le navigateur : en solo, en écran p
 ## Contenu
 
 - `index.html` : le jeu complet, dans un seul fichier (Three.js chargé depuis un CDN).
+- `modeles/` : le cheval et l'aurige réalistes, générés avec [Meshy](https://www.meshy.ai) puis adaptés au jeu (squelettes, poses, niveaux de détail, textures compressées). Le jeu les charge au démarrage ; s'ils ne se chargent pas, il garde ses modèles sculptés.
+- `outils/meshy/` : les modèles d'origine et les scripts qui produisent `modeles/` (voir `outils/meshy/LISEZMOI.md`). Ce dossier n'est pas mis en ligne.
 - `ciel/` : ciels photographiés à 360° (fichiers HDR) qui éclairent chaque arène. Ils viennent de [Poly Haven](https://polyhaven.com), sous licence CC0, par l'intermédiaire des exemples de Three.js. Le jeu en charge un seul, celui de l'arène choisie, sauf en qualité Basse.
 - Le jeu en ligne et les classements passent par Supabase (Realtime et tables `auriga_*`). La clé présente dans le code est la clé publique, prévue pour être visible ; les données sont protégées par les règles d'accès de la base.
 
@@ -16,7 +18,7 @@ Le site est hébergé sur Vercel (projet `auriga`), qui déploie à partir de la
 
 ## Jouer en local
 
-Servez le dossier (les ciels photographiés ne se chargent pas si on ouvre simplement le fichier) :
+Servez le dossier (les ciels photographiés et les modèles réalistes ne se chargent pas si on ouvre simplement le fichier) :
 
 ```bash
 python3 -m http.server 8000
