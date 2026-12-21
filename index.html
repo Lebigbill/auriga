@@ -1529,7 +1529,7 @@ function coatMaterial(key, face = 0, sockF = 0, sockH = 0, shell = 0) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       #ifdef USE_TANGENT
       { // stries du poil : fines ondulations perpendiculaires au sens du poil
-        vec3 fl = normalize(vFlow); float al = dot(vBind, fl); vec3 cr = vBind - fl * al;
+        vec3 fl = dot(vFlow, vFlow) > 1e-14 ? normalize(vFlow) : vec3(0.0, 0.0, 1.0); float al = dot(vBind, fl); vec3 cr = vBind - fl * al;
         vec3 q = cr * 700.0 + fl * al * 45.0;
         float fw = length(fwidth(q)); float fade = 1.0 - smoothstep(0.35, 1.2, fw);
         float n1 = h31(floor(q)) - 0.5, n2 = h31(floor(q * 0.5) + 3.7) - 0.5;
@@ -1701,6 +1701,8 @@ const hairData = () => HAIR || (HAIR = (() => {
   // ---------- shaders ----------
   const VS_COMMON = /* glsl */`
     uniform sampler2D uPos; uniform float uWidth, uWidthMul, uPxK, uTime;
+    // normalisation sûre : un vecteur nul donnerait NaN (pixel invalide, étalé en rectangle noir par le halo)
+    vec3 snrm(vec3 v, vec3 fb){ float l = dot(v, v); return l > 1e-14 ? v * inversesqrt(l) : fb; }
     attribute vec4 aG; attribute vec3 aW; attribute vec4 aS; attribute vec3 aO;
     vec3 tx(float i){ return texelFetch(uPos, ivec2(int(i), 0), 0).xyz; }
     // Catmull-Rom le long d'un guide (position et dérivée)
@@ -1717,15 +1719,15 @@ const hairData = () => HAIR || (HAIR = (() => {
       vec3 pa, da, pb, db, pc, dc; crv(aG.x, n, f, pa, da); crv(aG.y, n, f, pb, db); crv(aG.z, n, f, pc, dc);
       vec3 p = pa * aW.x + pb * aW.y + pc * aW.z; T = normalize(da * aW.x + db * aW.y + dc * aW.z + 1e-5);
       // ondulation et éparpillement des pointes
-      vec3 bi = normalize(cross(T, vec3(0.3, 1.0, 0.2)));
+      vec3 bi = snrm(cross(T, vec3(0.3, 1.0, 0.2)), vec3(1.0, 0.0, 0.0));
       float wv = sin(u * (9.0 + aS.z * 9.0) + aS.w * 6.283) * 0.004 * u;
       p += aO * (1.0 - 0.5 * u) + bi * wv + cross(T, bi) * cos(u * 7.0 + aS.z * 12.0) * 0.003 * u;
       return p;
     }
     vec3 expand(vec3 p, vec3 T, float u, out float cov, out vec3 vT, out vec3 vN){
-      vec4 mv = modelViewMatrix * vec4(p, 1.0); vT = normalize((modelViewMatrix * vec4(T, 0.0)).xyz);
-      vec3 vd = projectionMatrix[3][3] > 0.5 ? vec3(0.0, 0.0, -1.0) : normalize(mv.xyz);
-      vec3 sd = normalize(cross(vT, vd)); vN = normalize(cross(sd, vT));
+      vec4 mv = modelViewMatrix * vec4(p, 1.0); vT = snrm((modelViewMatrix * vec4(T, 0.0)).xyz, vec3(0.0, 1.0, 0.0));
+      vec3 vd = projectionMatrix[3][3] > 0.5 ? vec3(0.0, 0.0, -1.0) : snrm(mv.xyz, vec3(0.0, 0.0, -1.0));
+      vec3 sd = snrm(cross(vT, vd), snrm(cross(vT, vec3(0.0, 1.0, 0.0)), vec3(1.0, 0.0, 0.0))); vN = snrm(cross(sd, vT), -vd);
       float w = uWidth * uWidthMul * mix(1.0, 0.3, u * u);
       float px = projectionMatrix[3][3] > 0.5 ? 0.0 : -mv.z * uPxK; // largeur d'un pixel à cette distance
       float ww = max(w, px * 1.1); cov = clamp(w / ww, 0.0, 1.0);
@@ -1760,8 +1762,9 @@ const hairData = () => HAIR || (HAIR = (() => {
         #include <shadowmap_pars_fragment>
         uniform vec3 uColor, uTip; uniform float uAmb, uSpec;
         varying vec3 vT, vN, vV; varying float vU, vCov; varying vec4 vR;
+        vec3 snrm(vec3 v, vec3 fb){ float l = dot(v, v); return l > 1e-14 ? v * inversesqrt(l) : fb; }
         void main(){
-          vec3 T = normalize(vT), V = normalize(-vV), N = normalize(vN); if (dot(N, V) < 0.0) N = -N;
+          vec3 V = snrm(-vV, vec3(0.0, 0.0, 1.0)), N = snrm(vN, V), T = snrm(vT, vec3(0.0, 1.0, 0.0)); if (dot(N, V) < 0.0) N = -N;
           float rb = 0.75 + 0.5 * vR.z; // chaque crin a sa nuance
           vec3 alb = mix(uColor, uTip, smoothstep(0.3, 1.0, vU)) * rb;
           float occ = mix(0.35, 1.0, smoothstep(0.0, 0.35, vU)); // racines dans l'ombre des autres crins
@@ -1776,10 +1779,11 @@ const hairData = () => HAIR || (HAIR = (() => {
             #endif
             float TL = dot(T, L), sTL = sqrt(max(0.0, 1.0 - TL * TL));
             float dif = mix(0.3, 1.0, sTL) * (0.5 + 0.5 * dot(N, L));
-            vec3 H = normalize(L + V);
-            vec3 T1 = normalize(T + N * 0.1), T2 = normalize(T - N * 0.15);
-            float s1 = pow(sqrt(max(0.0, 1.0 - pow(dot(T1, H), 2.0))), 320.0);
-            float s2 = pow(sqrt(max(0.0, 1.0 - pow(dot(T2, H), 2.0))), 60.0);
+            vec3 H = snrm(L + V, N);
+            vec3 T1 = snrm(T + N * 0.1, T), T2 = snrm(T - N * 0.15, T);
+            float d1 = dot(T1, H), d2 = dot(T2, H); // pow() d'une base négative est indéfini en GLSL (NaN sur beaucoup de cartes) : on élève au carré à la main
+            float s1 = pow(sqrt(max(0.0, 1.0 - d1 * d1)), 320.0);
+            float s2 = pow(sqrt(max(0.0, 1.0 - d2 * d2)), 60.0);
             float fr = smoothstep(-0.2, 0.6, dot(N, L)); // pas de reflet sur la face non éclairée
             col += directionalLights[i].color * sh * (alb * dif * RECIPROCAL_PI + (s1 * 0.06 + s2 * 0.3 * alb) * occ * fr * uSpec);
           } }
@@ -2415,7 +2419,7 @@ function skinMaterial(face, lip = 0) {
       { vec3 q = vBind * 1300.0; float fw = length(fwidth(q)); float fade = 1.0 - smoothstep(0.4, 1.4, fw);
         normal = normalize(normal + (vec3(vn(q), vn(q + 17.0), vn(q + 41.0)) - 0.5) * 0.12 * fade); }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = clamp(roughnessFactor - 0.12 * (1.0 - vColor.a) * smoothstep(0.2, 0.0, abs(vBind.x)) + vColor.g * uBeard * 0.15 + 0.08 * vn(vBind * 300.0), 0.25, 0.9);`);
+      roughnessFactor = clamp(roughnessFactor - 0.12 * (1.0 - vColor.a) * (1.0 - smoothstep(0.0, 0.2, abs(vBind.x))) + vColor.g * uBeard * 0.15 + 0.08 * vn(vBind * 300.0), 0.25, 0.9);`);
   };
   m.customProgramCacheKey = () => 'skin' + lip;
   if (lip) m.roughness = 0.38;
@@ -2450,7 +2454,7 @@ const LEATHER_MAT = (() => {
       float h31(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
       float gr = h31(floor(vBind * 700.0)) * 0.5 + h31(floor(vBind * 180.0)) * 0.5;
-      float band = fract(vBind.y * 24.0 + vBind.x * 1.5); float groove = smoothstep(0.0, 0.08, band) * smoothstep(1.0, 0.92, band);
+      float band = fract(vBind.y * 24.0 + vBind.x * 1.5); float groove = smoothstep(0.0, 0.08, band) * (1.0 - smoothstep(0.92, 1.0, band));
       diffuseColor.rgb *= (0.8 + 0.3 * gr) * mix(0.45, 1.0, vAO) * mix(0.55, 1.0, groove);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       { float band = fract(vBind.y * 24.0 + vBind.x * 1.5); normal = normalize(normal + vec3(0.0, (smoothstep(0.0, 0.1, band) - smoothstep(0.9, 1.0, band)) * 0.5, 0.0)); }`)
@@ -3892,7 +3896,7 @@ CS crowdState() {
   o.w = sin(uT * (5. + 3. * cH(3.)) + cH(4.) * 6.283);
   o.lift = 0.43 * o.s + max(0., sin(uT * (4. + 2. * cH(5.)) + cH(6.) * 6.283)) * o.u * 0.08;
   vec3 lt = transpose(mat3(instanceMatrix)) * vec3(tgt.x - ip.x, 0., tgt.y - ip.z);
-  o.yaw = clamp(atan(lt.x, lt.z + 1e-4), -1.2, 1.2) * smoothstep(3600., 300., best) + 0.18 * sin(uT * 0.6 + cH(7.) * 6.283);
+  o.yaw = clamp(atan(lt.x, lt.z + 1e-4), -1.2, 1.2) * (1. - smoothstep(300., 3600., best)) + 0.18 * sin(uT * 0.6 + cH(7.) * 6.283);
   return o;
 }
 vec2 crowdArm(CS o, float sd) {
@@ -5880,7 +5884,7 @@ const SKY_FRAG = `uniform vec3 sunDir, hor, top, sunCol; uniform float clouds, n
   float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
   float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<5;i++){ v+=a*noise(p); p*=2.03; a*=.5; } return v; }
   vec3 photoAt(vec3 d){
-    float u = fract((atan(d.z, d.x) + pYaw) * 0.15915494 + 0.5), v = asin(clamp(d.y, -1., 1.)) * 0.31830989 + 0.5;
+    float u = fract((atan(d.z, abs(d.x) + abs(d.z) > 1e-6 ? d.x : 1e-6) + pYaw) * 0.15915494 + 0.5), v = asin(clamp(d.y, -1., 1.)) * 0.31830989 + 0.5;
     vec3 p = texture2D(photo, vec2(u, v)).rgb; float l = dot(p, vec3(.2126,.7152,.0722));
     return p * min(1., pClamp / max(l, 1e-5)); // le soleil de la photo est écrêté : c'est la lumière directionnelle qui le remplace
   }
@@ -5934,16 +5938,28 @@ const SKYPH = (() => {
     },
   };
 })();
+// Pixels invalides : un NaN (calcul indéfini) ou un infini (reflet du soleil trop intense pour un tampon en demi-flottants)
+// serait étalé par le halo en un rectangle noir. On les remplace (NaN → noir, infini → blanc intense) et on plafonne la lumière.
+const SANE_GLSL = `float sf(float x){ uint b = floatBitsToUint(x);
+    if ((b & 0x7f800000u) == 0x7f800000u) return ((b & 0x007fffffu) == 0u && (b & 0x80000000u) == 0u) ? 48. : 0.;
+    return clamp(x, 0., 48.); }
+  vec3 san(vec3 c){ return vec3(sf(c.r), sf(c.g), sf(c.b)); }`;
+const SaneShader = {
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: `uniform sampler2D tDiffuse; varying vec2 vUv; ${SANE_GLSL}
+    void main(){ vec4 c = texture2D(tDiffuse, vUv); gl_FragColor = vec4(san(c.rgb), 1.); }`,
+};
 // Rayons de soleil (rayons crépusculaires) et flou de vitesse, sur l'image HDR avant le halo
 const RaysShader = {
   defines: { STEPS: 24 },
   uniforms: { tDiffuse: { value: null }, sunUV: { value: new THREE.Vector2(0.5, 0.5) }, rays: { value: 0 }, rayCol: { value: new THREE.Color(1, 0.9, 0.7) }, blur: { value: 0 }, aspect: { value: 1.7 } },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 sunUV; uniform float rays, blur, aspect; uniform vec3 rayCol; varying vec2 vUv;
-    void main(){ vec4 base = texture2D(tDiffuse, vUv); vec3 col = base.rgb;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 sunUV; uniform float rays, blur, aspect; uniform vec3 rayCol; varying vec2 vUv; ${SANE_GLSL}
+    void main(){ vec4 base = texture2D(tDiffuse, vUv); vec3 col = san(base.rgb);
       if(blur > 0.0005){ // flou radial : le bord de l'image file vers l'extérieur
         vec2 dc = vUv - 0.5; float k = blur * smoothstep(0.12, 0.7, length(dc) * 1.4); vec3 acc = col;
-        for(int i = 1; i < 8; i++) acc += texture2D(tDiffuse, vUv - dc * k * float(i) / 7.).rgb;
+        for(int i = 1; i < 8; i++) acc += san(texture2D(tDiffuse, vUv - dc * k * float(i) / 7.).rgb);
         col = acc / 8.; }
       if(rays > 0.001){ // on remonte vers le soleil : seul le ciel visible (alpha nul) autour du soleil éclaire, les gradins et le velum font de l'ombre
         vec2 dl = (vUv - sunUV) * (0.95 / float(STEPS)); vec2 uv = vUv; float dec = 1., sum = 0., k = exp(-2.6 / float(STEPS));
@@ -5951,7 +5967,7 @@ const RaysShader = {
           vec2 q = (uv - sunUV) * vec2(aspect, 1.); float e = 1. - smoothstep(0., 0.42, length(q));
           sum += (1. - a) * e * e * dec; dec *= k; }
         col += rayCol * (sum * rays * 2.2 / float(STEPS)); }
-      gl_FragColor = vec4(col, 1.); }`,
+      gl_FragColor = vec4(san(col), 1.); }`,
 };
 // Étalonnage final : contraste, saturation, teinte et vignettage (après la conversion sRGB)
 const GradeShader = {
@@ -6120,6 +6136,8 @@ class Game {
     if (q === 'high' || q === 'ultra') { const ao = new GTAOPass(this.scene, cam, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1, thickness: 1, scale: 1 }); ao.blendIntensity = 0.85; c.addPass(ao); }
     // profondeur de champ : seulement en mode photo et pendant les replays
     const bk = new BokehPass(this.scene, cam, { focus: 10, aperture: 0.004, maxblur: 0.012 }); bk.enabled = false; c.addPass(bk); c.bokeh = bk;
+    // dernier contrôle avant le halo : l'occlusion ambiante et le flou de profondeur peuvent eux aussi produire un pixel invalide
+    if (q === 'high' || q === 'ultra') c.addPass(new ShaderPass(SaneShader));
     c.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), this.map.torches ? 0.5 : this.rules?.dusk ? lerp(0.14, 0.45, clamp((this.duskK - 0.5) / 0.5, 0, 1)) : 0.14, 0.45, this.map.torches ? 0.8 : 0.95); c.addPass(c.bloom);
     c.addPass(new OutputPass());
     const gr = new ShaderPass(GradeShader), G = this.map.grade || {};
