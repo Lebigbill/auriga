@@ -3,14 +3,16 @@
 #  2. reporte les poids de Meshy (24 os) sur les 17 os du squelette HUMAN du jeu ;
 #  3. calcule les articulations (positions de repos) et les repères utiles (mains, yeux, tête) ;
 #  4. simplifie le maillage (3 niveaux de détail) et compresse les textures ;
-#  5. écrit modeles/aurige.bin (+ textures).
+#  5. écrit modeles/<nom>.bin (+ textures).
+# Usage : python3 prep_driver.py [sources/aurige_rig.glb] [aurige]   (fichier Meshy, nom des fichiers écrits)
 import sys, io, json, struct, subprocess, numpy as np
 from PIL import Image
 sys.path.insert(0, '.')
 import glb
 
-SRC = 'sources/aurige_rig.glb'
-OUT = '../../modeles/'
+SRC = sys.argv[1] if len(sys.argv) > 1 else 'sources/aurige_rig.glb'
+NAME = sys.argv[2] if len(sys.argv) > 2 else 'aurige'
+OUT = '../../modeles/' + NAME
 j, acc, img = glb.load(SRC)
 pr = j['meshes'][0]['primitives'][0]
 P = acc(pr['attributes']['POSITION']).astype(np.float64); N = acc(pr['attributes']['NORMAL']).astype(np.float64)
@@ -170,13 +172,13 @@ parts = [b'AURD', struct.pack('<IIIII', len(mj), nv, n0, n1, n2), mj,
          P2.astype(np.float32).tobytes(), nq.tobytes(), uq.tobytes(), top.astype(np.uint8).tobytes(), wq.astype(np.uint8).tobytes()]
 blob = b''.join(parts); blob += b'\0' * (-len(blob) % 4)
 blob += F.astype(np.uint16).tobytes() + L1.astype(np.uint16).tobytes() + L2.astype(np.uint16).tobytes()
-open(OUT + 'aurige.bin', 'wb').write(blob); print('aurige.bin', len(blob))
+open(OUT + '.bin', 'wb').write(blob); print(NAME + '.bin', len(blob))
 mat = j['materials'][0]; pbr = mat['pbrMetallicRoughness']
 def tex(i): data, mime = img(j['textures'][i]['source']); return Image.open(io.BytesIO(data))
 col = tex(pbr['baseColorTexture']['index']).convert('RGB'); print('base', col.size)
-col.resize((2048, 2048), Image.LANCZOS).save(OUT + 'aurige_couleur.jpg', quality=84, optimize=True, progressive=True)
+col.resize((2048, 2048), Image.LANCZOS).save(OUT + '_couleur.jpg', quality=84, optimize=True, progressive=True)
 nrm = tex(mat['normalTexture']['index']).convert('RGB'); print('normal', nrm.size)
-nrm.resize((1024, 1024), Image.LANCZOS).save(OUT + 'aurige_normale.jpg', quality=88, optimize=True)
+nrm.resize((1024, 1024), Image.LANCZOS).save(OUT + '_normale.jpg', quality=88, optimize=True)
 mr = tex(pbr['metallicRoughnessTexture']['index']).convert('RGB'); print('mr', mr.size, np.array(mr)[..., 1].mean() / 255, np.array(mr)[..., 2].mean() / 255)
-Image.fromarray(np.array(mr)[..., 1]).resize((512, 512), Image.LANCZOS).save(OUT + 'aurige_rugosite.jpg', quality=88)
-np.savez('drv_posed.npz', P=P2, N=N2, F=F, UV=UV, top=top, tw=tw)
+Image.fromarray(np.array(mr)[..., 1]).resize((512, 512), Image.LANCZOS).save(OUT + '_rugosite.jpg', quality=88)
+np.savez(NAME + '_posed.npz', P=P2, N=N2, F=F, UV=UV, top=top, tw=tw)

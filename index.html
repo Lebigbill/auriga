@@ -149,7 +149,7 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
 /* ---------- atelier ---------- */
 #pAtelier{width:min(520px,100%);display:flex;flex-direction:column;overflow:hidden}#pAtelier.hide{display:none}
 #atBody{flex:1 1 auto;min-height:120px;overflow:auto;margin:0 -8px;padding:0 8px}
-#pAtelier .tabs{flex-wrap:nowrap}#pAtelier .tabs button{flex:1 1 0;font-size:12px;padding:6px 3px;letter-spacing:0}
+#pAtelier .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}#pAtelier .tabs button{font-size:12px;padding:6px 4px;min-height:34px;letter-spacing:0}
 #pAtelier>*{flex:none}#pAtelier>#atBody{flex:1 1 auto}
 #pAtelier .note#atNote{margin:6px 0 0;font-size:13px;line-height:1.35}
 #pAtelier .atbar button{flex:1 1 0;font-size:12px;padding:4px 6px;min-height:36px;letter-spacing:0}
@@ -158,7 +158,7 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
 /* écran étroit : l'atelier occupe le bas, le char reste visible en haut */
 @media(max-width:700px){#menu.show-mode{align-items:flex-end;padding:8px;background:linear-gradient(0deg,rgba(20,8,3,.85) 0,rgba(20,8,3,.45) 55%,rgba(20,8,3,0) 72%)}
 #pAtelier{max-height:60vh;padding:12px 14px}#pAtelier h2{font-size:20px}#atInfo{font-size:12px}
-#pAtelier .tabs{overflow-x:auto;scrollbar-width:none}#pAtelier .tabs::-webkit-scrollbar{display:none}#pAtelier .tabs button{flex:none;padding:6px 10px}}
+#pAtelier .tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#pAtelier .tabs::-webkit-scrollbar{display:none}#pAtelier .tabs button{flex:none;padding:6px 10px}}
 .ogrp{margin:0 0 12px}.ogrp h3{margin:0 0 6px;font-size:15px;color:#ffe2a0;display:flex;justify-content:space-between;gap:8px}.ogrp h3 small{font-family:"Alegreya Sans";font-weight:400;color:#e3c992;font-size:13px}
 .opts{display:flex;flex-wrap:wrap;gap:6px}
 .opt{display:flex;align-items:center;gap:6px;padding:5px 9px;min-height:38px;font-size:13px;font-family:"Alegreya Sans",sans-serif;font-weight:700;background:rgba(255,240,210,.07);border:1px solid rgba(217,180,90,.55);box-shadow:none;position:relative}
@@ -223,7 +223,7 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
   <div class="panel hide" id="pAtelier">
     <h2>Atelier du carrossier</h2>
     <p class="atinfo" id="atInfo"></p>
-    <div class="tabs" id="atTabs"><button data-at="presets" class="on">Modèles</button><button data-at="caisse">Caisse</button><button data-at="peinture">Peinture</button><button data-at="ornements">Ornements</button><button data-at="roues">Roues</button><button data-at="attelage">Attelage</button></div>
+    <div class="tabs" id="atTabs"><button data-at="presets" class="on">Modèles</button><button data-at="caisse">Caisse</button><button data-at="peinture">Peinture</button><button data-at="ornements">Ornements</button><button data-at="roues">Roues</button><button data-at="aurige">Aurige</button><button data-at="attelage">Attelage</button></div>
     <div id="atBody"></div>
     <div class="atbar"><button class="alt" id="atType">Biga</button><button class="alt" id="atGallop">Au galop</button><button class="alt" id="atRand">Au hasard</button><button class="alt" id="atUndo">Annuler</button></div>
     <p class="note" id="atNote"></p>
@@ -1862,12 +1862,18 @@ class HorseHair {
 //  si le chargement échoue (fichier ouvert hors serveur, réseau coupé), le jeu garde les modèles sculptés.
 // =====================================================================
 const REAL = {
-  horse: null, driver: null,
+  horse: null, driver: null, drivers: {},
+  // trois auriges (clé du look → fichiers de modeles/) : le barbu, le vétéran, le jeune Numide
+  DRIVERS: { barbu: 'aurige', veteran: 'aurige2', numide: 'aurige3' },
   async load() {
-    const [h, d] = await Promise.allSettled([loadRealHorse(), loadRealDriver()]);
+    const keys = Object.keys(this.DRIVERS);
+    const [h, ...ds] = await Promise.allSettled([loadRealHorse(), ...keys.map(k => loadRealDriver(this.DRIVERS[k]))]);
     if (h.status === 'fulfilled') this.horse = h.value; else console.warn('Cheval réaliste indisponible :', h.reason);
-    if (d.status === 'fulfilled') this.driver = d.value; else console.warn('Aurige réaliste indisponible :', d.reason);
+    ds.forEach((d, i) => { if (d.status === 'fulfilled') this.drivers[keys[i]] = d.value; else console.warn('Aurige réaliste indisponible (' + keys[i] + ') :', d.reason); });
+    this.driver = this.drivers.barbu || Object.values(this.drivers)[0] || null;
   },
+  // aurige demandé par le look ; s'il n'a pas pu être chargé, un autre aurige réaliste
+  drv(k) { return this.drivers[k] || this.driver; },
 };
 const realTex = (url, srgb) => new Promise((ok, ko) => new THREE.TextureLoader().load(url, t => {
   t.flipY = false; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; ok(t);
@@ -1905,9 +1911,10 @@ async function loadRealHorse() {
 }
 // aurige : maillage remis hors ligne dans la pose de repos du jeu (bras le long du corps) et pondéré sur les 17 os de HUMAN ;
 // les articulations sont celles de Meshy (mêmes noms, mêmes parents), si bien que les poses, la chute et les rênes fonctionnent à l'identique
-async function loadRealDriver() {
-  const [buf, map, nrm, rough] = await Promise.all([realBin('modeles/aurige.bin'), realTex('modeles/aurige_couleur.jpg', true), realTex('modeles/aurige_normale.jpg'), realTex('modeles/aurige_rugosite.jpg')]);
-  const B = binReader(buf); if (B.tag() !== 'AURD') throw new Error('aurige.bin : format inconnu');
+async function loadRealDriver(name = 'aurige') {
+  const f = 'modeles/' + name;
+  const [buf, map, nrm, rough] = await Promise.all([realBin(f + '.bin'), realTex(f + '_couleur.jpg', true), realTex(f + '_normale.jpg'), realTex(f + '_rugosite.jpg')]);
+  const B = binReader(buf); if (B.tag() !== 'AURD') throw new Error(name + '.bin : format inconnu');
   const ml = B.u32(), nv = B.u32(), n = [B.u32(), B.u32(), B.u32()], meta = B.json(ml);
   const A = {
     position: new THREE.BufferAttribute(B.take(Float32Array, nv * 3), 3), normal: new THREE.BufferAttribute(B.take(Int16Array, nv * 3), 3, true),
@@ -1920,13 +1927,13 @@ async function loadRealDriver() {
     g.setIndex(new THREE.BufferAttribute(B.take(Uint16Array, k), 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   });
   const J = meta.J, SK = makeSkeletonDef(HUMAN.SK.defs.map(d => ({ name: d.name, parent: d.parent, pos: J[d.name] })));
-  return { geo, map, nrm, rough, J, SK, eye: meta.eye, cap: meta.cap, grip: meta.grip };
+  return { name, geo, map, nrm, rough, J, SK, eye: meta.eye, cap: meta.cap, grip: meta.grip };
 }
 // matière de l'aurige : la tunique (blanche sur la texture Meshy) prend la couleur de l'équipe, le reste est gardé tel quel
 const realDrvCache = {};
-function realDriverMaterial(color) {
-  if (realDrvCache[color]) return realDrvCache[color];
-  const R = REAL.driver, U = { uTeam: { value: new THREE.Color(color) }, uNeck: { value: R.J.neck[1] + 0.03 } };
+function realDriverMaterial(R, color) {
+  const key = R.name + color; if (realDrvCache[key]) return realDrvCache[key];
+  const U = { uTeam: { value: new THREE.Color(color) }, uNeck: { value: R.J.neck[1] + 0.03 } };
   const m = new THREE.MeshPhysicalMaterial({ map: R.map, normalMap: R.nrm, roughnessMap: R.rough, roughness: 1, metalness: 0, sheen: 0.35, sheenRoughness: 0.6,
     sheenColor: new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.4), envMapIntensity: 0.7 });
   m.onBeforeCompile = sh => {
@@ -1942,7 +1949,7 @@ function realDriverMaterial(color) {
       }`);
   };
   m.customProgramCacheKey = () => 'realdrv';
-  return realDrvCache[color] = m;
+  return realDrvCache[key] = m;
 }
 // robe du cheval réaliste : la texture Meshy (baie) est recolorée pour chaque robe en gardant son relief
 // (muscles, poil, reflets) ; les extrémités noires, les sabots, les yeux et le bout du nez sont repérés à part.
@@ -2445,11 +2452,11 @@ class Driver {
     const clothC = o.cloth ?? [0x9c1c14, 0x1f4f9a, 0x2f7a2a, 0xe8e2d0, 0xc8961e, 0x222020][teamIdx % 6];
     this.root = new THREE.Group(); this.face = face;
     // aurige réaliste (Meshy) s'il est chargé, sinon aurige sculpté (corps + tête)
-    const RD = this.real = o.real !== false ? REAL.driver : null, J = this.J = RD ? RD.J : HUMAN.J;
+    const RD = this.real = o.real === false ? null : o.real || REAL.driver, J = this.J = RD ? RD.J : HUMAN.J;
     let mesh, meshH = null, bones;
     if (RD) {
       this.hiOK = true; this.lv = this.gl = o.lo ? 1 : 0;
-      ({ mesh, bones } = skinnedInstance(RD.geo[this.gl], realDriverMaterial(clothC), RD.SK));
+      ({ mesh, bones } = skinnedInstance(RD.geo[this.gl], realDriverMaterial(RD, clothC), RD.SK));
     } else {
       const cloth = clothMat(clothC), skin = skinMaterial(face), mats = [skin, cloth, LEATHER_MAT, skinMaterial(face, 1)];
       this.hiOK = !o.lo && HUMAN.ready(face, 'body', false) && HUMAN.ready(face, 'head', false); this.lv = this.gl = this.hiOK ? 0 : 1;
@@ -2667,6 +2674,8 @@ const LOOK = (() => {
   const WHEELS = [{ k: 'r4', n: 'IV rayons' }, { k: 'r6', n: 'VI rayons' }, { k: 'r8', n: 'VIII rayons' }, { k: 'r12', n: 'XII rayons' }, { k: 'plein', n: 'Roue pleine' }];
   const BLADES = [{ k: 'pointe', n: 'Pointe' }, { k: 'etoile', n: 'Étoile de lames', p: 150 }, { k: 'faux', n: 'Faux tournantes', p: 200 }];
   const PLUMES = [{ k: 'faction', n: 'Faction', c: null }, { k: 'rouge', n: 'Rouge', c: 0xc0281e }, { k: 'blanc', n: 'Blanc', c: 0xf2eee6 }, { k: 'noir', n: 'Noir', c: 0x1a1614 }, { k: 'safran', n: 'Safran', c: 0xe7a628 }, { k: 'bleu', n: 'Bleu', c: 0x2d62b8 }, { k: 'vert', n: 'Vert', c: 0x2f8a40 }, { k: 'pourpre', n: 'Pourpre', c: 0x6c1f62 }];
+  const AURIGES = [{ k: 'barbu', n: 'Le Barbu', d: 'Dans la force de l’âge, barbe noire et regard dur.' }, { k: 'veteran', n: 'Le Vétéran', d: 'Vingt saisons de cirque : barbe grise, visage buriné.' },
+    { k: 'numide', n: 'Le Jeune Numide', d: 'Venu d’Afrique, vif et sans peur : l’espoir de sa faction.' }];
   const HELMS = [{ k: 'cuir', n: 'Casque de cuir' }, { k: 'bronze', n: 'Casque de bronze', p: 100 }, { k: 'or', n: 'Casque doré', p: 300 }];
   const YES = (n0, n1, p) => [{ k: 0, n: n0 }, { k: 1, n: n1, p }];
   const CATS = [
@@ -2674,10 +2683,10 @@ const LOOK = (() => {
     { k: 'pc', n: 'Peinture', list: PAINTS, sw: 1 }, { k: 'ac', n: 'Décor peint', list: ACCENTS, sw: 1 }, { k: 'mo', n: 'Motif', list: MOTIFS, ic: 'mo' }, { k: 'em', n: 'Emblème', list: EMBLEMS, ic: 'em' },
     { k: 'mt', n: 'Métal des garnitures', list: METALS, sw: 1 }, { k: 'pr', n: 'Proue', list: PROWS }, { k: 'fl', n: 'Flancs', list: FLANKS }, { k: 'bn', n: 'Étendard', list: YES('Sans', 'Vexillum') },
     { k: 'wh', n: 'Roues', list: WHEELS }, { k: 'bl', n: 'Lames de moyeu', list: BLADES },
-    { k: 'pl', n: 'Plumets', list: PLUMES, sw: 1 }, { k: 'ph', n: 'Phalères', list: YES('Sans', 'Phalères de bronze', 100) }, { k: 'hm', n: 'Casque', list: HELMS }, { k: 'cr', n: 'Cimier', list: YES('Sans', 'Cimier de plumes') },
+    { k: 'au', n: 'Aurige', list: AURIGES }, { k: 'pl', n: 'Plumets', list: PLUMES, sw: 1 }, { k: 'ph', n: 'Phalères', list: YES('Sans', 'Phalères de bronze', 100) }, { k: 'hm', n: 'Casque', list: HELMS }, { k: 'cr', n: 'Cimier', list: YES('Sans', 'Cimier de plumes') },
   ];
   const CAT = Object.fromEntries(CATS.map(c => [c.k, c]));
-  const DEF = { st: 'cirque', wd: 'chene', pc: 'faction', ac: 'or', mo: 'rinceaux', em: 'aucun', tx: '', mt: 'bronze', pr: 'aucun', fl: 'aucun', bn: 0, wh: 'r8', bl: 'pointe', pl: 'faction', ph: 0, hm: 'cuir', cr: 0 };
+  const DEF = { st: 'cirque', wd: 'chene', pc: 'faction', ac: 'or', mo: 'rinceaux', em: 'aucun', tx: '', mt: 'bronze', pr: 'aucun', fl: 'aucun', bn: 0, wh: 'r8', bl: 'pointe', pl: 'faction', ph: 0, hm: 'cuir', cr: 0, au: 'barbu' };
   const item = (cat, k) => CAT[cat].list.find(o => o.k === k);
   const cleanText = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9 .·-]/g, '').replace(/\s+/g, ' ').slice(0, 14);
   function fix(o) {
@@ -2695,9 +2704,9 @@ const LOOK = (() => {
   const PRESETS = [
     { n: 'Aurige du Cirque', L: {} },
     { n: 'Neptune', L: { st: 'cirque', pc: 'azur', ac: 'argent', mo: 'vagues', em: 'trident', mt: 'argent', fl: 'boucliers', pl: 'blanc', wh: 'r6' } },
-    { n: 'Faucon du Nil', L: { st: 'egypte', pc: 'turquoise', ac: 'or', mo: 'etoiles', em: 'soleil', mt: 'bronze', wh: 'r6', pl: 'safran', wd: 'noyer' } },
+    { n: 'Faucon du Nil', L: { au: 'numide', st: 'egypte', pc: 'turquoise', ac: 'or', mo: 'etoiles', em: 'soleil', mt: 'bronze', wh: 'r6', pl: 'safran', wd: 'noyer' } },
     { n: 'Loup des Bretons', L: { st: 'celte', pc: 'emeraude', ac: 'bronze', mo: 'vagues', em: 'loup', mt: 'bronze', pr: 'belier', fl: 'volutes', wh: 'r12', pl: 'noir', cr: 1 } },
-    { n: 'Faucheur de Perse', L: { st: 'perse', pc: 'nuit', ac: 'bronze', mo: 'ecailles', em: 'lion', mt: 'fer', pr: 'lion', bl: 'faux', wh: 'r12', wd: 'ebene', ph: 1, hm: 'bronze', cr: 1, pl: 'noir' } },
+    { n: 'Faucheur de Perse', L: { au: 'veteran', st: 'perse', pc: 'nuit', ac: 'bronze', mo: 'ecailles', em: 'lion', mt: 'fer', pr: 'lion', bl: 'faux', wh: 'r12', wd: 'ebene', ph: 1, hm: 'bronze', cr: 1, pl: 'noir' } },
     { n: 'Triomphe d’Imperator', L: { st: 'triomphe', pc: 'pourpre', ac: 'or', mo: 'lauriers', em: 'aigle', tx: 'SPQR', mt: 'or', pr: 'aigle', fl: 'ailes', bn: 1, wh: 'r8', pl: 'pourpre', ph: 1, hm: 'or', cr: 1 } },
     { n: 'Fils d’Hélios', L: { st: 'sol', pc: 'safran', ac: 'or', mo: 'flammes', em: 'soleil', tx: 'SOL INVICTVS', mt: 'or', pr: 'rayons', fl: 'ailes', wh: 'r12', bl: 'etoile', wd: 'dore', pl: 'blanc', ph: 1, hm: 'or', cr: 1 } },
     { n: 'Pégase', L: { st: 'triomphe', pc: 'ivoire', ac: 'bleu', mo: 'grecques', em: 'foudre', mt: 'argent', pr: 'pegase', fl: 'ailes', bn: 1, wh: 'r8', pl: 'blanc', hm: 'bronze', cr: 1 } },
@@ -2709,7 +2718,7 @@ const LOOK = (() => {
     return fix({
       st, wd: pick(WOODS, 3), pc: faction && R() < 0.85 ? 'faction' : pick(PAINTS), ac: pick(ACCENTS, R() < 0.7 ? 4 : 10), mo: pick(MOTIFS), em: R() < 0.55 ? pick(EMBLEMS) : 'aucun',
       mt: pick(METALS), pr: R() < 0.55 ? pick(PROWS) : 'aucun', fl: R() < 0.4 ? pick(FLANKS) : 'aucun', bn: R() < 0.3 ? 1 : 0, wh: pick(WHEELS, 4), bl: st === 'perse' || R() < 0.15 ? 'faux' : R() < 0.15 ? 'etoile' : 'pointe',
-      pl: R() < 0.7 ? 'faction' : pick(PLUMES), ph: R() < 0.4 ? 1 : 0, hm: pick(HELMS), cr: R() < 0.4 ? 1 : 0,
+      pl: R() < 0.7 ? 'faction' : pick(PLUMES), ph: R() < 0.4 ? 1 : 0, hm: pick(HELMS), cr: R() < 0.4 ? 1 : 0, au: pick(AURIGES),
     });
   }
   const colOf = (list, k, team) => { const it = list.find(o => o.k === k); return it?.c ?? TEAMS[team].color; };
@@ -3160,7 +3169,9 @@ class Chariot {
     this.speedMul = 1;
     const tc = TEAMS[this.team].color;
     // apparence : celle du joueur, ou tirée au sort pour l'IA et la démo
-    const L = this.look = cfg.look = LOOK.fix(cfg.look || (cfg.ghost ? LOOK.DEF : cfg.ctrl === 'local' && cfg.slot === 0 && PROF.d ? PROF.d.look : LOOK.random()));
+    const mine = cfg.ctrl === 'local' && cfg.slot === 0, oldLook = cfg.look && !cfg.look.au;
+    const L = this.look = cfg.look = LOOK.fix(cfg.look || (cfg.ghost ? LOOK.DEF : mine && PROF.d ? PROF.d.look : LOOK.random()));
+    if (oldLook && !mine) L.au = LOOK.CAT.au.list[(idx + this.team) % 3].k; // adversaire enregistré avant le choix de l'aurige
     const C = LOOK.cab(L.st), mt = LOOK.metal(L.mt), wd = LOOK.wood(L.wd, L.mt), wdk = LOOK.wood(L.wd, L.mt, true);
     const root = this.root = new THREE.Group();
     const car = this.car = new THREE.Group(); root.add(car);
@@ -3174,7 +3185,7 @@ class Chariot {
     // timon : passe sous la caisse et remonte jusqu'au joug
     this.pole = new THREE.Group(); this.pole.position.y = 0.62; car.add(this.pole);
     add(CH.pole, wd, this.pole); add(CH.poleCap, mt, this.pole);
-    this.driver = new Driver(this.team, { face: (idx + this.team) % 6, cloth: tc }); this.driver.root.position.set(0, 0.62, -0.08); car.add(this.driver.root);
+    this.driver = new Driver(this.team, { face: (idx + this.team) % 6, cloth: tc, real: REAL.drv(L.au) }); this.driver.root.position.set(0, 0.62, -0.08); car.add(this.driver.root);
     const hg = this.horsesGroup = new THREE.Group(); root.add(hg);
     const plume = LOOK.plume(L, this.team);
     this.horses = this.P.horses.map((x, i) => {
@@ -5114,7 +5125,9 @@ Object.assign(ui, {
       + `<div class="ogrp"><h3>Inscription<small>sur les flancs, 14 lettres</small></h3><input type="text" id="atText" maxlength="14" placeholder="Ex. : VICTORIA" value="${esc(L.tx)}" style="text-transform:uppercase"></div>`;
     else if (A.tab === 'ornements') h = this.atGroup('mt') + this.atGroup('pr') + this.atGroup('fl') + this.atGroup('bn');
     else if (A.tab === 'roues') h = this.atGroup('wh') + this.atGroup('bl') + `<p class="note">Les lames sont décoratives : leurs dégâts dépendent des améliorations de l'écurie.</p>`;
-    else h = this.atGroup('pl') + this.atGroup('ph') + this.atGroup('hm') + this.atGroup('cr');
+    else if (A.tab === 'aurige') h = this.atGroup('au', `<p class="note" style="margin:0 0 6px">${esc(LOOK.item('au', L.au).d)}</p>`) + this.atGroup('hm') + this.atGroup('cr');
+    else h = this.atGroup('pl') + this.atGroup('ph');
+    if (game.show) game.show.focus = A.tab === 'aurige'; // gros plan sur l'aurige
     $('atBody').innerHTML = h;
     this.atState();
   },
@@ -5777,9 +5790,11 @@ class Game {
     r.speed = S.gallop ? 15 : 0; r.throttle = S.gallop ? 1 : 0; r.markAcc = 0; r.animate(dt, t);
     this.track.update(dt, t); this.dust.update(dt); this.fx.update(dt);
     CROWD_U.uT.value = t; this.skyU.uT.value = t; LOOK.CLOTH_U.uT.value = t;
-    const cx = r.x + Math.sin(r.h) * 0.9, cz = r.z + Math.cos(r.h) * 0.9, a = r.h + S.yaw, cp = Math.cos(S.pitch);
-    const dk = S.dist * (cam.aspect < 0.9 ? Math.min(1.7, 0.9 / cam.aspect) : 1);
-    cam.position.set(cx + Math.sin(a) * cp * dk, 1.1 + Math.sin(S.pitch) * dk, cz + Math.cos(a) * cp * dk); cam.lookAt(cx, 1.05, cz);
+    // onglet « Aurige » : la caméra glisse vers un gros plan du conducteur
+    const f = S.f = (S.f || 0) + ((S.focus ? 1 : 0) - (S.f || 0)) * (1 - Math.exp(-dt * 4)), hp = r.driver.head.getWorldPosition(S.hp ||= new THREE.Vector3());
+    const cx = lerp(r.x + Math.sin(r.h) * 0.9, hp.x, f), cz = lerp(r.z + Math.cos(r.h) * 0.9, hp.z, f), cy = lerp(1.05, hp.y - 0.12, f), a = r.h + S.yaw, cp = Math.cos(S.pitch);
+    const dk = S.dist * lerp(1, 0.36, f) * (cam.aspect < 0.9 ? Math.min(1.7, 0.9 / cam.aspect) : 1);
+    cam.position.set(cx + Math.sin(a) * cp * dk, lerp(1.1, cy, f) + Math.sin(S.pitch) * dk, cz + Math.cos(a) * cp * dk); cam.lookAt(cx, cy, cz);
     this.scene.updateMatrixWorld(); r.updateReins(); this.followShadow();
   }
   clearRace() {
