@@ -113,6 +113,7 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
 #photo{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;background:rgba(20,8,3,.8);border:2px solid #d9b45a;border-radius:10px;padding:8px 12px;max-width:96vw}
 #photo span{font-size:13px;color:#ecd7a8}
 #photo button{padding:6px 12px;min-height:40px;font-size:14px}
+@media (max-width:900px){#photo{gap:6px;padding:6px 8px}#photo span{flex-basis:100%;text-align:center;font-size:12px}#photo button{min-height:34px;font-size:12px;padding:4px 8px}}
 @media(max-width:600px){.panel h1{font-size:40px}.hud .bl{width:150px}.hud canvas{width:120px;height:56px}.hud .big{font-size:26px}}
 @media(prefers-reduced-motion:reduce){#mappa.fall{animation-duration:.01s}}
 /* ---------- menu principal ---------- */
@@ -239,6 +240,7 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
       <label class="f">Adversaires<select id="selDiff"><option value="0">Novice</option><option value="1">Aurige</option><option value="2">Champion</option></select></label>
       <label class="f">Tours<select id="selLaps"><option value="3">III</option><option value="5">V</option><option value="7">VII (comme à Rome)</option></select></label>
     </div>
+    <label class="f" style="margin-top:10px">Heure<select id="selTime"><option value="fixe">Celle de l’arène</option><option value="dusk">Crépuscule : le soleil se couche au fil des tours, les flambeaux s’allument</option></select></label>
     <label class="f" id="ghostRow" style="margin-top:10px">Fantôme<select id="selGhost"><option value="none">Aucun</option><option value="mine">Mon meilleur temps</option><option value="world">Le record (tous joueurs)</option></select></label>
     <p class="note" id="padNote"></p>
     <div class="row" style="margin-top:14px"><button id="btnGo">Au départ !</button><button class="alt" data-go="main">Retour</button></div>
@@ -272,7 +274,7 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
         <label class="f">Adversaires IA<select id="onDiff"><option value="0">Novice</option><option value="1" selected>Aurige</option><option value="2">Champion</option></select></label>
         <label class="f">Tours<select id="onLaps"><option value="3">III</option><option value="5">V</option><option value="7">VII</option></select></label>
       </div>
-      <div class="row" style="margin-top:6px"><label class="chk"><input type="checkbox" id="onPublic" checked> Salon public</label><label class="chk"><input type="checkbox" id="onRanked"> Course classée</label></div>
+      <div class="row" style="margin-top:6px"><label class="chk"><input type="checkbox" id="onPublic" checked> Salon public</label><label class="chk"><input type="checkbox" id="onRanked"> Course classée</label><label class="chk"><input type="checkbox" id="onDusk"> Crépuscule</label></div>
     </div>
     <p class="note" id="guestMap"></p>
     <div id="chatLog"></div>
@@ -353,7 +355,7 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
 </div></div>
 
 <div id="rp" class="hide"></div>
-<div id="photo" class="hide"><span>Flèches / ZQSD : tourner · molette ou +/− : zoom · glisser à la souris</span><button class="alt" id="phFilter">Filtre : naturel</button><button id="phSave">Enregistrer</button><button class="alt" id="phQuit">Quitter</button></div>
+<div id="photo" class="hide"><span>Flèches / ZQSD : tourner · molette ou +/− : zoom · glisser à la souris</span><button class="alt" id="phFilter">Filtre : naturel</button><button class="alt" id="phDof">Profondeur de champ : oui</button><button id="phSave">Enregistrer</button><button class="alt" id="phQuit">Quitter</button></div>
 <div id="touch" class="hide"><div><button data-t="left">◀</button><button data-t="right">▶</button></div><div><button data-t="down">■</button><button data-t="favor">★</button><button data-t="throw">↗</button><button data-t="whip">⚡</button><button data-t="up">▲</button></div></div>
 
 <script type="module">
@@ -365,6 +367,8 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 {
 // =====================================================================
 //  AURIGA — course de chars romains en 3D (Three.js, un seul fichier)
@@ -382,6 +386,7 @@ const fmtTime = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const q2 = v => Math.round(v * 100) / 100;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const _col1 = new THREE.Color(), _col2 = new THREE.Color();
 
 // ---------- Supabase : salons en ligne (Realtime) et meilleurs temps ----------
 const SUPA_URL = 'https://zgdrioexyqmmqpbqcbxc.supabase.co', SUPA_KEY = 'sb_publishable_sIXxfi8AeZM8MQMXGOPVpg_8JfSLcZF';
@@ -394,29 +399,35 @@ const getSupa = () => supaP || (supaP = (window.__supaMock ? Promise.resolve(win
 const MAPS = {
   maximus: { name: 'Circus Maximus', desc: 'Rome, fin d’après-midi. Le grand classique : longues lignes droites, metae serrées.', L: 92, RO: 30, tiers: 9, velum: true,
     sun: [-0.62, 0.42, 0.66], sunColor: 0xffd29a, sunI: 2.8, hemi: [0xbdd3f0, 0xc8975c, 0.55], fog: [0xe9bf8c, 140, 620], exposure: 1.0,
-    sky: { hor: 0xfcc07f, top: 0x5585c4, sunCol: 0xffd9a8, clouds: 0.35 }, sand: 0xc79f66, stone: 0xddcda9, grip: 1, dust: 1 },
+    sky: { hor: 0xfcc07f, top: 0x5585c4, sunCol: 0xffd9a8, clouds: 0.35 }, sand: 0xc79f66, stone: 0xddcda9, grip: 1, dust: 1,
+    photo: { f: 'quarry_01_1k', mix: 0.35, tint: 0.7, env: 0.7 }, rays: 0.5 },
   desert: { name: 'Hippodrome de Leptis', desc: 'Désert de Libye, plein midi. Piste étroite, lignes droites interminables, poussière partout.', L: 108, RO: 27, tiers: 6, velum: false, palms: true, dunes: true,
     sun: [0.25, 0.9, 0.3], sunColor: 0xfff1d8, sunI: 3.3, hemi: [0xcfe3ff, 0xe0b070, 0.6], fog: [0xf0d3a2, 170, 760], exposure: 0.95,
-    sky: { hor: 0xfbe0b2, top: 0x3f7fd6, sunCol: 0xfff4dc, clouds: 0.05 }, sand: 0xe2b878, stone: 0xe6c592, grip: 1, dust: 1.8 },
+    sky: { hor: 0xfbe0b2, top: 0x3f7fd6, sunCol: 0xfff4dc, clouds: 0.05 }, sand: 0xe2b878, stone: 0xe6c592, grip: 1, dust: 1.8,
+    photo: { f: 'blouberg_sunrise_2_1k', mix: 0.8 }, rays: 0.3 },
   night: { name: 'Cirque nocturne', desc: 'Rome, de nuit, aux flambeaux. On voit mal les débris… et le sang.', L: 86, RO: 32, tiers: 8, velum: false, torches: true, stars: true,
     sun: [0.4, 0.55, -0.6], sunColor: 0x9db4ff, sunI: 0.6, hemi: [0x34416e, 0x2a1a10, 0.25], fog: [0x0d1222, 90, 430], exposure: 1.3,
-    sky: { hor: 0x1a2038, top: 0x03050d, sunCol: 0xcad6ff, clouds: 0.18, night: 1 }, sand: 0xb08a58, stone: 0xc9b896, grip: 1, dust: 0.8 },
+    sky: { hor: 0x1a2038, top: 0x03050d, sunCol: 0xcad6ff, clouds: 0.18, night: 1 }, sand: 0xb08a58, stone: 0xc9b896, grip: 1, dust: 0.8,
+    photo: { f: 'moonless_golf_1k', mix: 0.7, env: 0.6 }, rays: 0 },
   storm: { name: 'Arène de Capoue sous l’orage', desc: 'Pluie battante, boue et flaques : la piste glisse partout.', L: 96, RO: 28, tiers: 7, velum: true, rain: true, puddles: true,
     sun: [-0.3, 0.6, 0.5], sunColor: 0xc8d0dc, sunI: 1.0, hemi: [0x8a96a8, 0x4a3a2a, 0.55], fog: [0x6e7682, 70, 360], exposure: 1.05,
-    sky: { hor: 0x7b828c, top: 0x3a414c, sunCol: 0xc0c8d4, clouds: 0.95 }, sand: 0x6e5236, sandRough: 0.35, stone: 0xa9a295, grip: 0.82, dust: 0.25 },
+    sky: { hor: 0x7b828c, top: 0x3a414c, sunCol: 0xc0c8d4, clouds: 0.95 }, sand: 0x6e5236, sandRough: 0.35, stone: 0xa9a295, grip: 0.82, dust: 0.25,
+    photo: { f: 'blouberg_sunrise_2_1k', mix: 0.3, tint: 0.95 }, rays: 0 },
   // --- Circuits urbains : virages à gauche et à droite dans les rues de Rome ---
   forum: { name: 'Rome · Via Sacra', desc: 'Circuit urbain en plein jour : du Forum au pied du Colisée, entre temples, arcs et insulae. Virages à droite ET à gauche.', city: true,
     path: [[-170, 0], [-60, 0], [40, -4], [92, 14], [118, 58], [116, 112], [84, 152], [30, 158], [-8, 138], [-40, 150], [-62, 188], [-110, 206], [-170, 190], [-208, 140], [-222, 76], [-206, 22]],
     halfW: 9, lineS: 40, arch2: 0.47, trees: 150,
     landmarks: [{ type: 'colosseum', x: -30, z: -96, rx: 66, rz: 54 }, { type: 'temple', s: 120, side: -1 }, { type: 'temple', s: 230, side: 1, w: 14, d: 24, h: 8 }, { type: 'temple', s: 560, side: 1, w: 18, d: 30, h: 10 }, { type: 'column', x: -70, z: 95 }],
     sun: [-0.5, 0.62, 0.6], sunColor: 0xfff0d6, sunI: 3.0, hemi: [0xbfd6f4, 0x9c8466, 0.6], fog: [0xdccfb8, 180, 950], exposure: 1.0,
-    sky: { hor: 0xf6d8b0, top: 0x4b82cc, sunCol: 0xfff0d0, clouds: 0.3 }, sand: 0x9a8e7c, stone: 0xe4d6b8, grip: 0.95, dust: 0.35 },
+    sky: { hor: 0xf6d8b0, top: 0x4b82cc, sunCol: 0xfff0d0, clouds: 0.3 }, sand: 0x9a8e7c, stone: 0xe4d6b8, grip: 0.95, dust: 0.35,
+    photo: { f: 'san_giuseppe_bridge_1k', mix: 0.6 }, rays: 0.45 },
   mars: { name: 'Rome · Champ de Mars', desc: 'Circuit urbain au crépuscule : le long du Tibre, autour du Panthéon, aux flambeaux. Épingles serrées à gauche et à droite.', city: true,
     path: [[-40, 0], [90, 0], [168, -12], [214, -52], [222, -118], [186, -160], [128, -164], [96, -196], [40, -214], [-14, -190], [-24, -138], [-70, -112], [-128, -120], [-170, -88], [-168, -32], [-120, 2]],
     halfW: 9, lineS: 40, arch2: 0.62, trees: 230, torches: true, glow: true, river: { z0: 52, z1: 96 },
     landmarks: [{ type: 'pantheon', x: 70, z: -92, rot: 0 }, { type: 'temple', s: 330, side: -1, w: 15, d: 26 }, { type: 'column', x: -95, z: -60, h: 28 }],
     sun: [0.78, 0.13, -0.42], sunColor: 0xff9a52, sunI: 2.3, hemi: [0x8a86b8, 0x5a3a2a, 0.5], fog: [0xc08868, 130, 800], exposure: 1.1,
-    sky: { hor: 0xff9a5c, top: 0x2b3566, sunCol: 0xffc080, clouds: 0.45 }, sand: 0x8a7c6c, stone: 0xd9c8a8, grip: 0.95, dust: 0.3 },
+    sky: { hor: 0xff9a5c, top: 0x2b3566, sunCol: 0xffc080, clouds: 0.45 }, sand: 0x8a7c6c, stone: 0xd9c8a8, grip: 0.95, dust: 0.3,
+    photo: { f: 'venice_sunset_1k', mix: 0.7 }, rays: 0.9 },
 };
 const MAP_KEYS = Object.keys(MAPS);
 
@@ -2982,7 +2993,7 @@ class Chariot {
     // caisse (repère : plancher à 0,62 m) : paroi cintrée peinte, rambarde de métal, plancher tressé
     const cab = this.cab = new THREE.Group(); cab.position.y = 0.62; car.add(cab);
     const add = (geo, mat, parent = cab, shadow = true) => { const m = new THREE.Mesh(geo, mat); m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m; };
-    add(C.floor, CH.M.floor); add(C.frame, wd); add(C.breast, LOOK.skinMat(L, this.team)); add(C.rim, mt); add(C.handles, mt); add(C.struts, wdk);
+    add(C.floor, CH.M.floor); add(C.frame, wd); this.breast = add(C.breast, LOOK.skinMat(L, this.team)); this.rim = add(C.rim, mt); add(C.handles, mt); add(C.struts, wdk);
     add(CH.axle, wdk, car).position.y = 0.45;
     // roues (rayons ou pleines), moyeux armés
     this.wheels = [0.78, -0.78].map(x => { const w = LOOK.wheel(L, Math.sign(x)); w.position.set(x, 0.45, 0); car.add(w); return w; });
@@ -3025,6 +3036,7 @@ class Chariot {
     if (by && by !== this) { this.lastHitBy = by; this.lastHitT = this.game.time; this.game.onHit(by, this, n, why); }
     this.health -= n;
     if (n >= 4) this.game.bleed(this, n, at);
+    if (n >= 7 && !at) this.game.fx.splinter(this.x, 0.95, this.z, this.vx, this.vz, Math.min(10, n / 2) | 0, TEAMS[this.team].color);
     this.game.hurtFlash(this, n);
     if (this.health <= 0) this.crash(why);
   }
@@ -3124,6 +3136,11 @@ class Chariot {
     this.car.position.y = Math.abs(Math.sin(t * (6 + v * 0.6) + this.idx)) * 0.03 * Math.min(1, v / 8);
     this.car.rotation.x = Math.sin(t * 11 + this.idx * 2) * 0.012 * Math.min(1, v / 8);
     this.lodT -= dt; if (this.lodT <= 0) { this.lodT = 0.25; this.updateLOD(); }
+    // écume : des flocons blancs s'échappent de la bouche des chevaux épuisés
+    if (this.stamina < 30 && v > 7 && !this.ghost && (this.foamT = (this.foamT ?? 0) - dt) <= 0) {
+      this.foamT = 0.04 + this.stamina / 250; const h = this.horses[(Math.random() * this.horses.length) | 0]; h.bit.getWorldPosition(_c);
+      this.game.fx.foam.emit(_c.x, _c.y, _c.z, this.vx * 0.85 + rnd(-0.6, 0.6), rnd(-0.3, 1), this.vz * 0.85 + rnd(-0.6, 0.6), rnd(0.6, 1.2));
+    }
     this.driver.update(this.steer, this.throttle, this.whipT, this.throwT, t, dt);
     let steps = 0;
     for (const h of this.horses) steps += h.update(dt, v, t);
@@ -3169,48 +3186,133 @@ class Chariot {
     }
     this.reinGeo.attributes.position.needsUpdate = true;
   }
+  // Naufragium : le char se disloque. Une roue file en roulant, la paroi peinte s'arrache, la caisse part en tonneau,
+  // l'aurige est éjecté et roule au sol, les chevaux s'enfuient.
   breakApart() {
     const g = this.game, sc = g.scene;
     this.root.updateMatrixWorld(true);
-    const parts = [[this.wheels[0], 'wheel'], [this.wheels[1], 'wheel'], [this.cab, 'cab'], [this.pole, 'pole'], [this.driver.root, 'driver']];
-    for (const [o, kind] of parts) { sc.attach(o); g.debris.push(new Debris(o, kind, this.vx, this.vz)); }
+    // chaque pièce est confiée à un pivot placé en son centre (elle tourne sur elle-même, pas autour du char)
+    const wrap = o => { _box.setFromObject(o); const w = new THREE.Group(); _box.getCenter(w.position); o.getWorldQuaternion(w.quaternion); sc.add(w); w.updateMatrixWorld(true); w.attach(o); return w; };
+    const rollI = Math.random() < 0.5 ? 0 : 1, parts = [];
+    this.wheels.forEach((w, i) => parts.push([w, 'wheel', { roll: i === rollI && this.speed > 6 }]));
+    if (this.breast && Math.random() < 0.85) parts.push([this.breast, 'plank', { up: 1.3 }]);
+    if (this.rim && Math.random() < 0.6) parts.push([this.rim, 'plank', {}]);
+    parts.push([this.cab, 'cab', {}], [this.pole, 'pole', {}], [this.driver.root, 'driver', { B: this.driver.B, up: 1.35 }]);
+    for (const [o, kind, opt] of parts) g.debris.push(new Debris(wrap(o), kind, this.vx, this.vz, opt));
     sc.attach(this.horsesGroup);
     g.loose.push({ g: this.horsesGroup, horses: this.horses, x: this.x, z: this.z, h: this.h, v0: Math.max(this.speed, 6), t: 0 });
     this.reins.visible = false; this.root.visible = false;
+    g.fx.crash(this);
   }
   dispose() { this.game.scene.remove(this.root, this.reins, this.horsesGroup); this.reinGeo.dispose(); for (const h of this.horses) h.dispose(); }
 }
 
-// Débris : corps rigides simples qui finissent couchés sur le sable
-const _box = new THREE.Box3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
+// Débris : corps rigides (rebonds, tonneaux, roulement sur le sol) qui finissent couchés sur le sable.
+// Une roue peut filer debout en roulant avant de vaciller et de tomber ; l'aurige gesticule puis reste étendu.
+const _box = new THREE.Box3(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _qr = new THREE.Quaternion();
+const REST_POSES = { // orientations de repos possibles (tangage x, roulis z), la plus proche est choisie
+  wheel: [[0, Math.PI / 2], [0, -Math.PI / 2]], cab: [[0, 0], [0, Math.PI / 2], [0, -Math.PI / 2], [Math.PI, 0]], pole: [[0, 0], [Math.PI, 0]],
+  driver: [[-Math.PI / 2, 0], [Math.PI / 2, 0]], plank: [[Math.PI / 2, 0], [-Math.PI / 2, 0]],
+};
+const CONTACT_BONES = ['head', 'chest', 'pelvis', 'hdL', 'hdR', 'faL', 'faR', 'shL', 'shR', 'ftL', 'ftR'];
+const SPRAWL = { uaL: [-0.3, 0, 1.25], uaR: [-0.3, 0, -1.25], faL: [-0.5, 0, 0], faR: [-0.2, 0, 0], thL: [-0.25, 0, 0.32], thR: [0.1, 0, -0.22], shL: [0.55, 0, 0], shR: [0.2, 0, 0], spine: [0.08, 0, 0.1], chest: [0.05, 0, 0], neck: [-0.15, 0.4, 0], head: [0, 0.3, 0] };
 class Debris {
-  constructor(o, kind, vx, vz) {
-    this.o = o; this.kind = kind; this.rest = false; this.t = 0; this.grounded = false;
-    this.v = new THREE.Vector3(vx * rnd(0.55, 1.05) + rnd(-3, 3), rnd(2, 5.5), vz * rnd(0.55, 1.05) + rnd(-3, 3));
+  constructor(o, kind, vx, vz, opt = {}) {
+    this.o = o; this.kind = kind; this.rest = false; this.t = 0; this.grounded = false; this.settle = null; this.B = opt.B || null; this.dustT = 0;
+    const sp = Math.hypot(vx, vz), fx = sp > 0.1 ? vx / sp : 0, fz = sp > 0.1 ? vz / sp : 1;
+    this.v = new THREE.Vector3(vx * rnd(0.55, 1.05) + rnd(-3, 3), rnd(2, 5.5) * (opt.up ?? 1), vz * rnd(0.55, 1.05) + rnd(-3, 3));
     this.w = new THREE.Vector3(rnd(-8, 8), rnd(-8, 8), rnd(-8, 8));
-    _e.set(kind === 'driver' ? -Math.PI / 2 : 0, rnd(6.28), kind === 'wheel' ? Math.PI / 2 : kind === 'cab' ? (Math.random() < 0.5 ? Math.PI / 2 : 0) : 0, 'YXZ');
-    this.tq = new THREE.Quaternion().setFromEuler(_e);
+    if (kind === 'cab') this.w.set(fx, 0, fz).multiplyScalar(rnd(5, 9) * (Math.random() < 0.5 ? 1 : -1)).add(_a.set(rnd(-2, 2), rnd(-3, 3), rnd(-2, 2))); // tonneau
+    this.e = { wheel: 0.42, cab: 0.3, driver: 0.16, pole: 0.3, plank: 0.35 }[kind] ?? 0.3;   // rebond
+    this.r = { wheel: 0.45, cab: 0.6, driver: 0.32, pole: 0.12, plank: 0.15 }[kind] ?? 0.3;  // rayon de roulement
+    this.fr = { wheel: 1.6, cab: 2.6, driver: 1.7, pole: 3, plank: 4 }[kind] ?? 3;          // frottement au sol
+    if (opt.roll) { _e.setFromQuaternion(o.quaternion, 'YZX'); this.roll = { v: Math.max(sp * rnd(0.75, 0.95), 6), h: _e.y + rnd(-0.2, 0.2), lean: 0, lv: rnd(-0.4, 0.4), spin: 0, T: rnd(2.5, 4.5) }; this.v.set(0, 0, 0); }
     this.skins = []; o.traverse(c => { if (c.isSkinnedMesh) this.skins.push(c); });
+    this.flail = 1;
+  }
+  // roue qui file debout : elle roule, vacille de plus en plus, puis tombe
+  rolling(dt, game) {
+    const R = this.roll, o = this.o;
+    R.v *= Math.exp(-dt * 0.32); R.spin += R.v / 0.45 * dt;
+    const wob = clamp(1 - R.v / 9, 0, 1) + this.t / R.T * 0.4;
+    R.lv += (Math.sin(this.t * 7.3) * 1.4 * wob - R.lean * 2.5) * dt; R.lean += R.lv * dt; R.h += R.lean * dt * 1.1;
+    const fx = Math.sin(R.h), fz = Math.cos(R.h);
+    o.position.x += fx * R.v * dt; o.position.z += fz * R.v * dt; o.position.y = 0.45 * Math.cos(R.lean) + Math.abs(Math.sin(this.t * 13)) * 0.02;
+    o.quaternion.setFromEuler(_e.set(R.spin, R.h, R.lean, 'YZX'));
+    if ((this.dustT -= dt) <= 0) { this.dustT = 0.05; game.dust.emit(o.position.x, 0.1, o.position.z, -fx * 0.8 + rnd(-0.5, 0.5), rnd(0.3, 1), -fz * 0.8 + rnd(-0.5, 0.5), 0.9, 0.6); }
+    const tc = trackCoord(o.position.x, o.position.z, this.s); this.s = tc.s;
+    const hitWall = tc.off < TR.lo + 0.5 || tc.off > TR.hi - 0.5;
+    if (R.v < 2.5 || this.t > R.T || Math.abs(R.lean) > 0.55 || hitWall) {
+      // elle bascule du côté où elle penche
+      this.roll = null; this.v.set(fx * R.v * (hitWall ? -0.3 : 1), 0.5, fz * R.v * (hitWall ? -0.3 : 1));
+      this.w.set(fx, 0, fz).multiplyScalar((R.lean >= 0 ? 1 : -1) * 2.8);
+      if (hitWall) { game.fx.spark(o.position.x, 0.4, o.position.z, 18, 0, 0, 5); game.dust.burst(o.position.x, o.position.z, 10, 0, 0, 1.6); }
+    }
+  }
+  // l'aurige gesticule en l'air puis s'étale, bras en croix
+  pose(dt) {
+    const B = this.B; this.flail += ((this.grounded && this.v.lengthSq() < 4 ? 0 : 1) - this.flail) * Math.min(1, dt * 3);
+    const f = this.flail, t = this.t;
+    for (const k in SPRAWL) {
+      const b = B[k]; if (!b) continue; const p = SPRAWL[k], ph = k.length * 1.7 + (k.endsWith('L') ? 0 : 2.1);
+      b.rotation.set(lerp(p[0], Math.sin(t * 9 + ph) * 1.3, f * (k[0] === 'n' || k[0] === 'h' || k[0] === 's' && k[1] === 'p' ? 0.3 : 1)), p[1] * (1 - f), lerp(p[2], p[2] * 0.4 + Math.cos(t * 7 + ph) * 0.9, f * (k[0] === 'u' ? 1 : 0.3)));
+    }
   }
   update(dt, game) {
     if (this.rest) return;
     this.t += dt; const o = this.o;
-    this.v.y -= 9.8 * dt;
-    o.position.addScaledVector(this.v, dt);
-    _q.setFromAxisAngle(_a.copy(this.w).normalize(), this.w.length() * dt); o.quaternion.premultiply(_q);
-    if (this.grounded) o.quaternion.slerp(this.tq, 1 - Math.exp(-dt * 2.5));
-    if (this.skins.length) { o.updateMatrixWorld(true); for (const m of this.skins) m.skeleton.update(); }
-    _box.setFromObject(o);
-    if (_box.min.y < 0) {
-      o.position.y -= _box.min.y; this.grounded = true;
-      if (this.v.y < 0) this.v.y = -this.v.y * 0.3;
-      this.v.x *= Math.exp(-dt * 2.5); this.v.z *= Math.exp(-dt * 2.5); this.w.multiplyScalar(Math.exp(-dt * 3));
-      if (this.v.lengthSq() < 0.25 && this.t > 1) this.rest = this.t > 1.6 && o.quaternion.angleTo(this.tq) < 0.15;
-      if (this.t > 6) this.rest = true;
+    if (this.roll) this.rolling(dt, game);
+    else {
+      this.v.y -= 9.8 * dt;
+      o.position.addScaledVector(this.v, dt);
+      const wl = this.w.length(); if (wl > 1e-4) { _q.setFromAxisAngle(_a.copy(this.w).divideScalar(wl), wl * dt); o.quaternion.premultiply(_q); }
+      if (this.settle) o.quaternion.slerp(this.settle, 1 - Math.exp(-dt * 3.5));
+      o.updateMatrixWorld(true);
+      const low = this.lowest(false);
+      if (low < 0) {
+        o.position.y -= low; this.grounded = true;
+        const imp = -this.v.y;
+        if (imp > 1.2) {
+          this.v.y = imp * this.e; this.w.add(_a.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(imp * 0.6));
+          // impact : poussière, et pour le bois et le fer, échardes et étincelles
+          game.dust.burst(o.position.x, o.position.z, Math.min(7, imp * 1.2) | 0, this.v.x, this.v.z, this.kind === 'driver' ? 1.2 : 1.6);
+          if ((this.kind === 'wheel' || this.kind === 'cab') && imp > 2.5) game.fx.spark(o.position.x, 0.15, o.position.z, Math.min(20, imp * 3) | 0, this.v.x, this.v.z, 4);
+          if ((this.kind === 'cab' || this.kind === 'plank') && imp > 3.5) game.fx.splinter(o.position.x, 0.4, o.position.z, this.v.x, this.v.z, 4);
+          if (imp > 3 && game.isNear?.({ x: o.position.x, z: o.position.z }, 30)) game.sound.hit(Math.min(1, imp / 10));
+        } else this.v.y = Math.max(0, this.v.y);
+        // frottement, et rotation qui se cale sur le roulement au sol
+        const k = Math.exp(-dt * this.fr); this.v.x *= k; this.v.z *= k;
+        if (this.B) {
+          // l'aurige roule sur lui-même (autour de l'axe du corps) et bascule à plat s'il se retrouve debout
+          _b.set(0, 1, 0).applyQuaternion(o.quaternion);
+          const along = _c.set(this.v.z, 0, -this.v.x).divideScalar(this.r).dot(_b);
+          this.w.lerp(_a.copy(_b).multiplyScalar(along), 1 - Math.exp(-dt * 6));
+          if (Math.abs(_b.y) > 0.25) { _c.crossVectors(UP, _b); if (_c.lengthSq() < 1e-4) _c.set(1, 0, 0); this.w.addScaledVector(_c.normalize(), Math.sign(_b.y) * 14 * dt * Math.abs(_b.y)); }
+        } else if (this.kind !== 'plank' && this.kind !== 'pole') this.w.lerp(_b.set(this.v.z, 0, -this.v.x).divideScalar(this.r), 1 - Math.exp(-dt * 5));
+        else this.w.multiplyScalar(Math.exp(-dt * 4));
+        // assez lent : il se couche sur la face la plus proche
+        if (!this.settle && this.t > 1 && Math.hypot(this.v.x, this.v.z) < 1.3) this.settle = this.restPose();
+        if (this.settle) { this.w.multiplyScalar(Math.exp(-dt * 6)); if ((o.quaternion.angleTo(this.settle) < 0.04 && this.v.lengthSq() < 0.2) || this.t > 9) { o.quaternion.copy(this.settle); this.rest = true; } }
+      } else if (this.t > 12) this.rest = true;
+      // sécurité : jamais à travers les murs
+      const tc = trackCoord(o.position.x, o.position.z, this.s), lo = TR.lo + 0.3, hi = TR.hi - 0.4; this.s = tc.s;
+      if (tc.off < lo || tc.off > hi) { const p = trPt(tc.s, clamp(tc.off, lo, hi)); o.position.x = p.x; o.position.z = p.z; this.v.x *= -0.3; this.v.z *= -0.3; if (this.v.lengthSq() > 16) game.fx.spark(o.position.x, 0.5, o.position.z, 10, 0, 0, 4); }
     }
-    const tc = trackCoord(o.position.x, o.position.z, this.s), lo = TR.lo + 0.3, hi = TR.hi - 0.4; this.s = tc.s;
-    if (tc.off < lo || tc.off > hi) { const p = trPt(tc.s, clamp(tc.off, lo, hi)); o.position.x = p.x; o.position.z = p.z; this.v.x *= -0.3; this.v.z *= -0.3; }
+    if (this.B) this.pose(dt);
+    if (this.skins.length) { o.updateMatrixWorld(true); for (const m of this.skins) m.skeleton.update(); }
+    if (this.rest && this.B) { this.flail = 0; this.pose(0); o.updateMatrixWorld(true); for (const m of this.skins) m.skeleton.update(); }
+    if (this.rest) { o.updateMatrixWorld(true); o.position.y -= this.lowest(true); }
     if (this.rest && (this.kind === 'cab' || this.kind === 'wheel')) game.obstacles.push({ x: o.position.x, z: o.position.z, r: this.kind === 'cab' ? 1.0 : 0.6, ...trackCoord(o.position.x, o.position.z) });
+  }
+  // point le plus bas : articulations pour l'aurige (bras et fouet gesticulent), boîte englobante sinon
+  lowest(precise) {
+    if (this.B) { let m = 1e9; for (const k of CONTACT_BONES) { const b = this.B[k]; if (b) { b.getWorldPosition(_c); m = Math.min(m, _c.y - (k === 'head' ? 0.17 : 0.1)); } } return m; }
+    _box.setFromObject(this.o, precise); return _box.min.y;
+  }
+  restPose() {
+    _e.setFromQuaternion(this.o.quaternion, 'YXZ'); const yaw = _e.y; let best = null, bd = 9;
+    for (const [x, z] of REST_POSES[this.kind] || [[0, 0]]) { _qr.setFromEuler(_e.set(x, yaw, z, 'YXZ')); const d = _qr.angleTo(this.o.quaternion); if (d < bd) { bd = d; best = _qr.clone(); } }
+    return best;
   }
 }
 
@@ -3263,7 +3365,7 @@ class Javelins {
         for (let ci = 0; ci < 2; ci++) {
           const c = o.circ[ci]; if (Math.hypot(c.x - j.x, c.z - j.z) > c.r + 0.2) continue;
           this.stick(j, o);
-          if (ci === 0) { o.damage(16, 'pilum', null, j.owner); g.hudFor(o, 'Pilum dans le char !', 1.5); }
+          if (ci === 0) { o.damage(16, 'pilum', null, j.owner); g.hudFor(o, 'Pilum dans le char !', 1.5); g.fx.spark(j.x, j.y, j.z, 14, o.vx, o.vz, 4); }
           else { o.damage(12, 'pilum', c, j.owner); o.stamina = Math.max(0, o.stamina - 25); g.hudFor(o, 'Cheval blessé !', 1.5); }
           g.hudFor(j.owner, 'Touché !', 1.2); g.excite = Math.min(1.5, g.excite + 0.4); g.crowd(j.owner, 10, 'Pilum !');
           if (g.isNear(o, 40)) g.sound.pierce();
@@ -3346,46 +3448,61 @@ class Puddles {
 //  Effets : poussière, traces de roues, pluie
 // =====================================================================
 class Dust {
-  constructor(scene, n = 1500) {
-    this.n = n; this.i = 0;
-    this.pos = new Float32Array(n * 3).fill(-50); this.vel = new Float32Array(n * 3); this.life = new Float32Array(n);
+  // nuages de poussière : chaque grain a sa taille et sa durée de vie (petites bouffées des sabots, gros nuages des crashs)
+  constructor(scene, n = 2600) {
+    this.n = n; this.i = 0; this.light = 1;
+    this.pos = new Float32Array(n * 3).fill(-50); this.vel = new Float32Array(n * 3); this.life = new Float32Array(n); this.size = new Float32Array(n).fill(1); this.rate = new Float32Array(n).fill(0.5);
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('aLife', new THREE.BufferAttribute(this.life, 1));
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('aLife', new THREE.BufferAttribute(this.life, 1)); g.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1));
     this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { uScale: { value: 400 }, uColor: { value: new THREE.Color(0xd8b07a) } },
-      vertexShader: `attribute float aLife; uniform float uScale; varying float vA;
-        void main(){ vec4 mv = modelViewMatrix*vec4(position,1.); vA = aLife; gl_PointSize = (0.7 + (1.-aLife)*3.2) * uScale / max(0.5,-mv.z); gl_Position = projectionMatrix*mv; }`,
-      fragmentShader: `uniform vec3 uColor; varying float vA;
-        void main(){ float d = length(gl_PointCoord-.5); if(d>.5 || vA<=0.) discard; gl_FragColor = vec4(uColor, (1.-d*2.)*vA*0.3);
+      uniforms: { uScale: { value: 400 }, uColor: { value: new THREE.Color(0xd8b07a) }, uLight: { value: 1 } },
+      vertexShader: `attribute float aLife, aSize; uniform float uScale; varying float vA;
+        void main(){ vec4 mv = modelViewMatrix*vec4(position,1.); vA = aLife; gl_PointSize = (0.6 + (1.-aLife)*3.4) * aSize * uScale / max(0.5,-mv.z); gl_Position = projectionMatrix*mv; }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uLight; varying float vA;
+        void main(){ vec2 q = gl_PointCoord-.5; float d2 = dot(q,q); if(d2>.25 || vA<=0.) discard;
+          float a = exp(-d2*14.) * smoothstep(0., 0.25, vA) * min(1., vA*1.6) * 0.32;
+          gl_FragColor = vec4(uColor * uLight * (0.85 + 0.3*(0.5-q.y)), a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         }`,
     });
     this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; scene.add(this.pts); this.g = g;
   }
-  emit(x, y, z, vx, vy, vz) {
+  emit(x, y, z, vx, vy, vz, size = 1, rate = 0.5) {
     const i = this.i; this.i = (i + 1) % this.n; const k = i * 3;
-    this.pos[k] = x; this.pos[k + 1] = y; this.pos[k + 2] = z; this.vel[k] = vx; this.vel[k + 1] = vy; this.vel[k + 2] = vz; this.life[i] = 1;
+    this.pos[k] = x; this.pos[k + 1] = y; this.pos[k + 2] = z; this.vel[k] = vx; this.vel[k + 1] = vy; this.vel[k + 2] = vz; this.life[i] = 1; this.size[i] = size; this.rate[i] = rate;
+  }
+  // gros nuage qui retombe lentement (crash, chute d'un débris)
+  burst(x, z, n, vx = 0, vz = 0, size = 2.2) {
+    for (let j = 0; j < n; j++) { const a = rnd(6.28), sp = rnd(0.5, 3.5); this.emit(x + rnd(-0.8, 0.8), rnd(0.1, 0.8), z + rnd(-0.8, 0.8), vx * 0.3 + Math.cos(a) * sp, rnd(0.3, 1.8), vz * 0.3 + Math.sin(a) * sp, size * rnd(0.7, 1.3), rnd(0.12, 0.22)); }
   }
   update(dt) {
-    const p = this.pos, v = this.vel, l = this.life, damp = Math.exp(-dt * 1.3);
+    const p = this.pos, v = this.vel, l = this.life, r = this.rate, damp = Math.exp(-dt * 1.3);
+    this.mat.uniforms.uLight.value = this.light;
     for (let i = 0; i < this.n; i++) {
       if (l[i] <= 0) continue;
-      l[i] -= dt * 0.5; const k = i * 3;
+      l[i] -= dt * r[i]; const k = i * 3;
       p[k] += v[k] * dt; p[k + 1] += v[k + 1] * dt; p[k + 2] += v[k + 2] * dt;
-      v[k] *= damp; v[k + 1] = v[k + 1] * damp + 0.25 * dt; v[k + 2] *= damp;
+      v[k] *= damp; v[k + 1] = v[k + 1] * damp + (r[i] < 0.3 ? 0.05 : 0.25) * dt; v[k + 2] *= damp;
       if (l[i] <= 0) p[k + 1] = -50;
     }
-    this.g.attributes.position.needsUpdate = true; this.g.attributes.aLife.needsUpdate = true;
+    this.g.attributes.position.needsUpdate = true; this.g.attributes.aLife.needsUpdate = true; this.g.attributes.aSize.needsUpdate = true;
   }
   clear() { this.life.fill(0); this.pos.fill(-50); }
 }
+// Ornières : un sillon sombre bordé de deux bourrelets clairs ; les passages successifs le creusent (il fonce)
+const RUT_TEX = canvasTex(32, 8, (c, w, h) => {
+  const g = c.createLinearGradient(0, 0, w, 0);
+  g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.16, 'rgba(250,245,235,0.55)'); g.addColorStop(0.34, 'rgba(120,110,100,0.7)');
+  g.addColorStop(0.5, 'rgba(70,62,55,0.85)'); g.addColorStop(0.66, 'rgba(120,110,100,0.7)'); g.addColorStop(0.84, 'rgba(250,245,235,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+});
 class Marks {
   constructor(scene, n = 6000) {
     this.n = n; this.i = 0; this.d = new THREE.Object3D();
-    this.mat = new THREE.MeshBasicMaterial({ color: 0x5a3b1e, transparent: true, opacity: 0.3, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
-    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.09, 0.75).rotateX(-Math.PI / 2), this.mat, n);
+    this.mat = new THREE.MeshStandardMaterial({ map: RUT_TEX, color: 0x5a3b1e, roughness: 1, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.2, 0.75).rotateX(-Math.PI / 2), this.mat, n); this.mesh.receiveShadow = true;
     this.mesh.count = 0; this.mesh.frustumCulled = false; scene.add(this.mesh);
   }
   add(x, z, h) {
@@ -3394,6 +3511,101 @@ class Marks {
     this.mesh.instanceMatrix.needsUpdate = true;
   }
   clear() { this.i = 0; this.mesh.count = 0; }
+}
+// Étincelles (fer contre fer), écume (chevaux épuisés) et échardes de bois (chars brisés)
+class Flecks {
+  constructor(scene, n, o) {
+    this.n = n; this.i = 0; this.o = o;
+    this.pos = new Float32Array(n * 3).fill(-50); this.vel = new Float32Array(n * 3); this.life = new Float32Array(n); this.max = new Float32Array(n).fill(1);
+    const g = this.g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('aLife', new THREE.BufferAttribute(this.life, 1));
+    this.mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: o.add ? THREE.AdditiveBlending : THREE.NormalBlending,
+      uniforms: { uScale: { value: 400 }, uColor: { value: new THREE.Color(o.color) }, uSize: { value: o.size }, uGlow: { value: o.glow || 1 } },
+      vertexShader: `attribute float aLife; uniform float uScale, uSize; varying float vA;
+        void main(){ vec4 mv = modelViewMatrix*vec4(position,1.); vA = aLife; gl_PointSize = max(1.5, uSize * (0.4 + 0.6*aLife) * uScale / max(0.5,-mv.z)); gl_Position = projectionMatrix*mv; }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uGlow; varying float vA;
+        void main(){ vec2 q = gl_PointCoord-.5; float d2 = dot(q,q); if(d2>.25 || vA<=0.) discard;
+          gl_FragColor = vec4(uColor * mix(1., uGlow, vA), exp(-d2*10.) * min(1., vA*3.));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        }`,
+    });
+    this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; scene.add(this.pts);
+  }
+  emit(x, y, z, vx, vy, vz, life = 1) {
+    const i = this.i; this.i = (i + 1) % this.n; const k = i * 3;
+    this.pos[k] = x; this.pos[k + 1] = y; this.pos[k + 2] = z; this.vel[k] = vx; this.vel[k + 1] = vy; this.vel[k + 2] = vz; this.life[i] = 1; this.max[i] = life;
+  }
+  update(dt) {
+    const p = this.pos, v = this.vel, l = this.life, G = this.o.gravity, dr = Math.exp(-dt * (this.o.drag || 0.5));
+    for (let i = 0; i < this.n; i++) {
+      if (l[i] <= 0) continue;
+      l[i] -= dt / this.max[i]; const k = i * 3;
+      v[k] *= dr; v[k + 2] *= dr; v[k + 1] -= G * dt;
+      p[k] += v[k] * dt; p[k + 1] += v[k + 1] * dt; p[k + 2] += v[k + 2] * dt;
+      if (p[k + 1] < 0.02) { p[k + 1] = 0.02; if (this.o.bounce) { v[k + 1] = -v[k + 1] * this.o.bounce; v[k] *= 0.5; v[k + 2] *= 0.5; } else { v[k] = v[k + 1] = v[k + 2] = 0; l[i] = Math.min(l[i], 0.15); } }
+      if (l[i] <= 0) p[k + 1] = -50;
+    }
+    this.g.attributes.position.needsUpdate = true; this.g.attributes.aLife.needsUpdate = true;
+  }
+  clear() { this.life.fill(0); this.pos.fill(-50); }
+}
+class Splinters {
+  constructor(scene, n = 360) {
+    this.n = n; this.list = []; this.d = new THREE.Object3D();
+    const geo = new THREE.BoxGeometry(0.035, 0.022, 0.3);
+    this.mesh = new THREE.InstancedMesh(geo, MAT.wood, n); this.mesh.count = 0; this.mesh.castShadow = true; this.mesh.frustumCulled = false;
+    this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); scene.add(this.mesh);
+  }
+  emit(x, y, z, vx, vz, n, color) {
+    for (let j = 0; j < n; j++) {
+      if (this.list.length >= this.n) this.list.shift();
+      const c = color && Math.random() < 0.45 ? new THREE.Color(color) : new THREE.Color(1, 1, 1).multiplyScalar(rnd(0.6, 1));
+      this.list.push({ p: new THREE.Vector3(x + rnd(-0.4, 0.4), y + rnd(-0.2, 0.3), z + rnd(-0.4, 0.4)), v: new THREE.Vector3(vx * rnd(0.3, 0.9) + rnd(-4, 4), rnd(2, 7), vz * rnd(0.3, 0.9) + rnd(-4, 4)),
+        q: new THREE.Quaternion().setFromEuler(_e.set(rnd(6.28), rnd(6.28), rnd(6.28))), w: new THREE.Vector3(rnd(-15, 15), rnd(-15, 15), rnd(-15, 15)), s: rnd(0.5, 1.6), t: 0, rest: false, c });
+    }
+  }
+  update(dt) {
+    const d = this.d; let n = 0;
+    for (const o of this.list) {
+      o.t += dt;
+      if (!o.rest) {
+        o.v.y -= 9.8 * dt; o.p.addScaledVector(o.v, dt);
+        _q.setFromAxisAngle(_a.copy(o.w).normalize(), o.w.length() * dt); o.q.premultiply(_q);
+        if (o.p.y < 0.02) { o.p.y = 0.02; o.v.y = Math.abs(o.v.y) * 0.3; o.v.x *= 0.5; o.v.z *= 0.5; o.w.multiplyScalar(0.5);
+          if (o.v.lengthSq() < 0.3) { o.rest = true; _e.setFromQuaternion(o.q, 'YXZ'); o.q.setFromEuler(_e.set(0, _e.y, 0, 'YXZ')); } }
+      }
+      const fade = o.t > 40 ? Math.max(0, 1 - (o.t - 40) / 3) : 1;
+      d.position.copy(o.p); d.quaternion.copy(o.q); d.scale.set(1, 1, o.s * fade); d.updateMatrix(); this.mesh.setMatrixAt(n, d.matrix); this.mesh.setColorAt(n, o.c); n++;
+    }
+    this.list = this.list.filter(o => o.t < 43);
+    this.mesh.count = n; this.mesh.instanceMatrix.needsUpdate = true; if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+  clear() { this.list = []; this.mesh.count = 0; }
+}
+class FX {
+  constructor(game) {
+    const sc = game.scene; this.g = game;
+    this.sparks = new Flecks(sc, 700, { color: 0xffb050, glow: 9, size: 0.07, gravity: 9.8, drag: 0.3, add: true, bounce: 0.35 });
+    this.foam = new Flecks(sc, 400, { color: 0xf4f1ea, size: 0.06, gravity: 6, drag: 1.5 });
+    this.wood = new Splinters(sc);
+  }
+  get systems() { return [this.sparks, this.foam]; }
+  // gerbe d'étincelles autour d'un point (roues à pointes, faux, javelots, jantes qui raclent)
+  spark(x, y, z, n, vx = 0, vz = 0, sp = 6) {
+    for (let j = 0; j < n; j++) { const a = rnd(6.28), b = rnd(0.2, 1.3), s = sp * rnd(0.4, 1.2); this.sparks.emit(x, y, z, vx * 0.6 + Math.cos(a) * Math.cos(b) * s, Math.sin(b) * s, vz * 0.6 + Math.sin(a) * Math.cos(b) * s, rnd(0.25, 0.7)); }
+  }
+  splinter(x, y, z, vx, vz, n, color) { this.wood.emit(x, y, z, vx, vz, n, color); }
+  // naufragium : nuage de poussière, échardes, étincelles
+  crash(r) {
+    const g = this.g; g.dust.burst(r.x, r.z, 36, r.vx, r.vz, 2.3);
+    this.splinter(r.x, 0.9, r.z, r.vx, r.vz, 46, TEAMS[r.team].color);
+    this.spark(r.x, 0.5, r.z, 50, r.vx, r.vz, 8);
+  }
+  update(dt) { this.sparks.update(dt); this.foam.update(dt); this.wood.update(dt); }
+  scale(v) { for (const f of this.systems) f.mat.uniforms.uScale.value = v; }
+  clear() { this.sparks.clear(); this.foam.clear(); this.wood.clear(); }
 }
 class Rain {
   constructor(scene, n = 1800) {
@@ -3524,6 +3736,7 @@ class Track {
     this.buildCrowd();
     this.lapShown = 0;
   }
+  ensureTorches() { if (!this.flames.length) this.buildTorches(new THREE.Object3D()); }
   buildTorches(d) {
     const Pr = ringLen(RO + 0.5), n = 18;
     const bowls = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.45, 0.2, 0.5, 12).translate(0, 0.25, 0), MAT.bronze, n + 4);
@@ -3597,8 +3810,9 @@ class Track {
     this.gates.position.y = -this.gateT * 2.6; this.gates.visible = this.gateT < 1;
     this.eggs.forEach((e, i) => { const tg = i < this.lapShown ? Math.PI / 2 : 0; e.rotation.x = lerp(e.rotation.x, tg, 1 - Math.exp(-dt * 4)); });
     this.dolphins.forEach((e, i) => { const tg = i < this.lapShown ? Math.PI * 0.95 : 0; e.rotation.x = lerp(e.rotation.x, tg, 1 - Math.exp(-dt * 4)); });
-    for (const f of this.flames) { const k = 1 + Math.sin(t * 13 + f.seed) * 0.08 + Math.sin(t * 7.3 + f.seed * 2) * 0.08; f.s.scale.set(1.1 * k, 2.0 * (2 - k), 1); }
-    for (const l of this.lights) l.l.intensity = 260 * (1 + Math.sin(t * 11 + l.seed) * 0.1 + Math.sin(t * 17 + l.seed) * 0.06);
+    const tk = this.torchK ?? 1, sk = Math.sqrt(tk);
+    for (const f of this.flames) { const k = 1 + Math.sin(t * 13 + f.seed) * 0.08 + Math.sin(t * 7.3 + f.seed * 2) * 0.08; f.s.visible = tk > 0.02; f.s.scale.set(1.1 * k * sk, 2.0 * (2 - k) * sk, 1); }
+    for (const l of this.lights) l.l.intensity = 260 * tk * (1 + Math.sin(t * 11 + l.seed) * 0.1 + Math.sin(t * 17 + l.seed) * 0.06);
   }
   dispose() {
     this.scene.remove(this.g);
@@ -3982,6 +4196,7 @@ class CityTrack {
     });
     bm.castShadow = true; bm.frustumCulled = hm.frustumCulled = false; this.g.add(bm, hm); this.crowdMax = list.length;
   }
+  ensureTorches() { if (!this.flames.length) this.buildTorches(); }
   // Flambeaux sur les parapets ; quelques vraies lumières suivent la caméra
   buildTorches() {
     const H = TR.hi, spots = [];
@@ -4015,11 +4230,12 @@ class CityTrack {
   update(dt, t) {
     if (this.gateOpen) this.gateT = Math.min(1, this.gateT + dt * 1.1);
     this.gates.position.y = this.gateT * 4.8; this.gates.visible = this.gateT < 1;
-    for (const f of this.flames) { const k = 1 + Math.sin(t * 13 + f.seed) * 0.08 + Math.sin(t * 7.3 + f.seed * 2) * 0.08; f.s.scale.set(0.9 * k, 1.7 * (2 - k), 1); }
+    const tk = this.torchK ?? 1, sk = Math.sqrt(tk);
+    for (const f of this.flames) { const k = 1 + Math.sin(t * 13 + f.seed) * 0.08 + Math.sin(t * 7.3 + f.seed * 2) * 0.08; f.s.visible = tk > 0.02; f.s.scale.set(0.9 * k * sk, 1.7 * (2 - k) * sk, 1); }
     if (this.lights.length && this.focus) {
       const fx = this.focus.x, fz = this.focus.z;
       const near = this.torchSpots.map((p, i) => [(p[0] - fx) ** 2 + (p[2] - fz) ** 2, i]).sort((a, b) => a[0] - b[0]);
-      this.lights.forEach((L, k) => { const sp = this.torchSpots[near[k][1]]; L.l.position.set(sp[0], sp[1] + 1.2, sp[2]); L.l.intensity = 140 * (1 + Math.sin(t * 11 + L.seed) * 0.12 + Math.sin(t * 17 + L.seed) * 0.06); });
+      this.lights.forEach((L, k) => { const sp = this.torchSpots[near[k][1]]; L.l.position.set(sp[0], sp[1] + 1.2, sp[2]); L.l.intensity = 140 * tk * (1 + Math.sin(t * 11 + L.seed) * 0.12 + Math.sin(t * 17 + L.seed) * 0.06); });
     }
   }
   dispose() {
@@ -4185,7 +4401,7 @@ class Net {
     ui.showLobby(false, code); this.status('');
     this.waitT = setTimeout(() => { if (!this.hostPres()[0]) ui.lobbyNote('Aucun hôte dans ce salon pour l’instant. Vérifiez le code.'); }, 6000);
   }
-  cfg() { return { laps: +$('onLaps').value, diff: +$('onDiff').value, map: $('onMap').value, ranked: $('onRanked').checked, pub: $('onPublic').checked }; }
+  cfg() { return { laps: +$('onLaps').value, diff: +$('onDiff').value, map: $('onMap').value, ranked: $('onRanked').checked, pub: $('onPublic').checked, dusk: $('onDusk').checked }; }
   pick() { const pr = this.profile(); this.setPres({ name: pr.name, team: pr.team, type: pr.type, pid: pr.pid, rt: pr.rt, look: pr.look }); if (this.host) this.onChange(); }
   // ---------- salons publics (Supabase seulement) : annonce de l'hôte, liste pour les autres ----------
   async pubChannel(track) {
@@ -4254,7 +4470,7 @@ class Net {
       const idx = gm.rc.findIndex(r => r[4] === this.me);
       if (idx >= 0) {
         this.seenEp = gm.ep; this.buf = []; this.lastEv = gm.ev0 || 0; this.resShown = 0;
-        this.g.startRace({ mode: 'client', laps: gm.laps, diff: gm.diff, map: gm.map, ranked: !!gm.ranked, racers: gm.rc.map(([team, type, name, coats, , pid, look]) => ({ team, type: type ? 'quadriga' : 'biga', name, pid: pid || null, look: LOOK.fix(look), coats: coats.split('').map(c => ({ b: 'bai', a: 'alezan', n: 'noir', g: 'gris' }[c])), ctrl: 'net' })) }, idx);
+        this.g.startRace({ mode: 'client', laps: gm.laps, diff: gm.diff, map: gm.map, ranked: !!gm.ranked, rules: gm.dusk ? { dusk: true } : {}, racers: gm.rc.map(([team, type, name, coats, , pid, look]) => ({ team, type: type ? 'quadriga' : 'biga', name, pid: pid || null, look: LOOK.fix(look), coats: coats.split('').map(c => ({ b: 'bai', a: 'alezan', n: 'noir', g: 'gris' }[c])), ctrl: 'net' })) }, idx);
       }
     }
     if (!gm && this.g.mode === 'client') { this.g.toMenu(); ui.resetReady(); ui.showLobby(false, this.code); ui.renderLobby(h.lobby || [], false); }
@@ -4276,8 +4492,8 @@ class Net {
     racers.forEach(r => { r.coats = (r.type === 'biga' ? [0, 0] : [0, 0, 0, 0]).map(() => COAT_KEYS[rnd(4) | 0]); });
     this.ep = Date.now() % 1e9;
     const rc = racers.map(r => [r.team, r.type === 'quadriga' ? 1 : 0, r.name, r.coats.map(c => c[0]).join(''), r.peer || '', r.pid || '', r.look]);
-    this.setPres({ game: { ep: this.ep, laps: cfg.laps, diff: cfg.diff, map: cfg.map, ranked: ranked ? 1 : 0, rc, ev0: this.evSeq }, res: null, st: null, cfg });
-    this.g.startRace({ mode: 'host', laps: cfg.laps, diff: cfg.diff, map: cfg.map, ranked, racers });
+    this.setPres({ game: { ep: this.ep, laps: cfg.laps, diff: cfg.diff, map: cfg.map, ranked: ranked ? 1 : 0, dusk: cfg.dusk ? 1 : 0, rc, ev0: this.evSeq }, res: null, st: null, cfg });
+    this.g.startRace({ mode: 'host', laps: cfg.laps, diff: cfg.diff, map: cfg.map, ranked, racers, rules: cfg.dusk ? { dusk: true } : {} });
     this.advertise();
   }
   backToLobby() { for (const p of this.lobby || []) if (!p.host) p.ready = false; this.setPres({ game: null, res: null, st: null, ev: [] }); setTimeout(() => this.advertise(), 50); }
@@ -4545,13 +4761,13 @@ const ui = {
     $('padNote').textContent = mode === 'local' ? `Joueur I : ZQSD/WASD, Espace, F, A/E. Joueur II : flèches, Entrée, Maj droite (pilum), 1/2 du pavé numérique (ou K/L). ${pads} manette(s) détectée(s) : chaque manette branchée ajoute un joueur.` : 'Biga : plus agile. Quadriga : plus rapide en ligne droite, plus lourde dans les virages. Trois pila par course, un de plus à chaque tour.';
     $('selDiff').value = settings.diff; $('selLaps').value = settings.laps; $('selMap').value = settings.map; $('mapDesc').textContent = MAPS[settings.map].desc;
     $('nickSoloRow').classList.toggle('hide', mode !== 'solo'); $('nickSolo').value = PROF.d.pseudo || settings.nick || '';
-    $('ghostRow').classList.toggle('hide', mode !== 'solo'); $('selGhost').value = settings.ghost || 'mine';
+    $('ghostRow').classList.toggle('hide', mode !== 'solo'); $('selGhost').value = settings.ghost || 'mine'; $('selTime').value = settings.time || 'fixe';
     this.nPlayers = n; this.show('pSetup');
   },
   async go() {
     const n = this.nPlayers, players = [];
     for (let i = 0; i < n; i++) { settings.players[i] = { team: +$('pt' + i).value, type: $('py' + i).value }; players.push({ ...settings.players[i] }); }
-    settings.diff = +$('selDiff').value; settings.laps = +$('selLaps').value; settings.map = $('selMap').value;
+    settings.diff = +$('selDiff').value; settings.laps = +$('selLaps').value; settings.map = $('selMap').value; settings.time = $('selTime').value;
     if (this.mode === 'solo') {
       settings.nick = $('nickSolo').value.trim().slice(0, 16); $('nick').value = settings.nick; settings.ghost = $('selGhost').value;
       if (settings.nick && settings.nick !== PROF.d.pseudo) { PROF.d.pseudo = settings.nick; PROF.save(); }
@@ -4562,7 +4778,7 @@ const ui = {
     const racers = players.map((p, i) => ({ team: p.team, type: p.type, name: n > 1 ? 'Joueur ' + roman(i + 1) : PROF.name(), ctrl: 'local', slot: i, pid: n > 1 ? null : PROF.srv?.id }));
     while (racers.length < 6) racers.push({ team: free.shift(), type: Math.random() < 0.5 ? 'biga' : 'quadriga', name: names.pop(), ctrl: 'ai' });
     racers.sort(() => Math.random() - 0.5);
-    const s = { mode: this.mode, laps: settings.laps, diff: settings.diff, map: settings.map, racers };
+    const s = { mode: this.mode, laps: settings.laps, diff: settings.diff, map: settings.map, racers, rules: settings.time === 'dusk' ? { dusk: true } : {} };
     if (this.mode === 'solo' && settings.ghost !== 'none') s.ghost = await ghostFor(settings.map, settings.laps, null, settings.ghost);
     game.again = () => this.go(); game.startRace(s);
   },
@@ -4574,7 +4790,7 @@ const ui = {
   },
   resetReady() { ready = false; $('btnReady').textContent = 'Prêt'; game.net.setReady(false); },
   lobbyNote(t) { $('guestMap').textContent = t; },
-  guestMap(cfg) { if (MAPS[cfg.map]) $('guestMap').textContent = `Arène : ${MAPS[cfg.map].name} · ${roman(cfg.laps)} tours · IA ${DIFF[cfg.diff]?.name || ''}${cfg.ranked ? ' · course classée' : ''}`; },
+  guestMap(cfg) { if (MAPS[cfg.map]) $('guestMap').textContent = `Arène : ${MAPS[cfg.map].name} · ${roman(cfg.laps)} tours · IA ${DIFF[cfg.diff]?.name || ''}${cfg.ranked ? ' · course classée' : ''}${cfg.dusk ? ' · crépuscule' : ''}`; },
   renderLobby(players, isHost) {
     $('lobbyList').innerHTML = players.map(p => `<li><span class="chip" style="background:${TEAMS[p.team]?.css || '#888'}"></span><b>${esc(p.name)}</b><span style="flex:1">${p.type === 'quadriga' ? 'Quadriga' : 'Biga'} · ${esc(LOOK.item('st', p.look?.st)?.n || 'Char de cirque')}${p.host ? ' · hôte' : ''}${Number.isFinite(p.rt) ? ' · ' + rankOf(p.rt) + ' ' + p.rt : ''}</span><span>${p.ready ? 'Prêt' : 'En attente'}</span></li>`).join('')
       + `<li style="opacity:.7"><span class="chip" style="background:#777"></span>${6 - players.length} place(s) pour l'IA</li>`;
@@ -4919,7 +5135,7 @@ class Replay {
     const lx = alive ? p.x : c.x, lz = alive ? p.z : c.z; this.ca += dt * 0.22;
     let px = c.x + Math.cos(this.ca) * 12, pz = c.z + Math.sin(this.ca) * 12;
     const tc = trackCoord(px, pz); if (tc.off < TR.lo + 1 || tc.off > TR.hi - 1) { const q = trPt(tc.s, clamp(tc.off, TR.lo + 1, TR.hi - 1)); px = q.x; pz = q.z; }
-    cam.position.set(px, 2.3, pz); cam.lookAt(lx, 1.1, lz);
+    cam.position.set(px, 2.3, pz); cam.lookAt(lx, 1.1, lz); g.dofFocus = Math.hypot(px - lx, pz - lz);
     cam.fov = clamp(2 * Math.atan(6.5 / Math.max(1, Math.hypot(px - lx, pz - lz))) * 57.3, 16, 62); cam.updateProjectionMatrix();
   }
   stop() {
@@ -5067,24 +5283,87 @@ Object.assign(ui, {
   },
 });
 
-const SKY_FRAG = `uniform vec3 sunDir, hor, top, sunCol; uniform float clouds, night, uT, flash; varying vec3 vP;
+// Ciel : dégradé, soleil et nuages procéduraux, mêlés à un ciel photographié (HDRI) tourné pour que
+// son soleil tombe dans la direction de celui de l'arène. Variante ENV : sert à éclairer la scène (sol compris).
+const SKY_FRAG = `uniform vec3 sunDir, hor, top, sunCol; uniform float clouds, night, uT, flash;
+  uniform sampler2D photo; uniform float pMix, pEnv, pYaw, pClamp; uniform vec3 pGain, pGround; varying vec3 vP;
   float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
   float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
   float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<5;i++){ v+=a*noise(p); p*=2.03; a*=.5; } return v; }
+  vec3 photoAt(vec3 d){
+    float u = fract((atan(d.z, d.x) + pYaw) * 0.15915494 + 0.5), v = asin(clamp(d.y, -1., 1.)) * 0.31830989 + 0.5;
+    vec3 p = texture2D(photo, vec2(u, v)).rgb; float l = dot(p, vec3(.2126,.7152,.0722));
+    return p * min(1., pClamp / max(l, 1e-5)); // le soleil de la photo est écrêté : c'est la lumière directionnelle qui le remplace
+  }
   void main(){ vec3 d = normalize(vP); float h = clamp(d.y,0.,1.);
     vec3 c = mix(hor, top, pow(h,0.5));
-    float s = max(dot(d,sunDir),0.);
-    c += sunCol*(pow(s,900.)*(night>.5?3.:25.) + pow(s,60.)*0.5 + pow(s,5.)*0.12*(1.-night));
     if(d.y>0.){ vec2 uv = d.xz/(d.y+0.12)*0.9 + vec2(uT*0.006,0.);
       float n = fbm(uv*1.4);
       float cl = smoothstep(1.-clouds*0.75-0.32, 1.-clouds*0.35-0.05, n)*smoothstep(0.,0.12,d.y);
-      vec3 cc = mix(vec3(1.), hor, 0.3) * (night>.5 ? 0.08 : 1.) * mix(0.55, 1.05, smoothstep(.3,.8,n)) * mix(1., .45, clouds*clouds);
+      vec3 cc = mix(vec3(1.), hor, 0.3) * mix(1., 0.08, night) * mix(0.55, 1.05, smoothstep(.3,.8,n)) * mix(1., .45, clouds*clouds);
       c = mix(c, cc, cl*0.9); }
+    #ifdef ENV
+    if(pEnv>0.){ vec3 p = photoAt(d) * mix(pGround, pGain, smoothstep(-0.06, 0.06, d.y)); c = mix(c, p, pEnv); }
+    #else
+    if(pMix>0.) c = mix(c, photoAt(d) * pGain, pMix * smoothstep(0.02, 0.2, d.y));
+    #endif
+    float s = max(dot(d,sunDir),0.);
+    c += sunCol*(pow(s,900.)*mix(25., 3., night) + pow(s,60.)*0.5 + pow(s,5.)*0.12*(1.-night));
     c += flash*vec3(.8,.85,1.);
+    #ifdef ENV
     gl_FragColor = vec4(c,1.);
+    #else
+    gl_FragColor = vec4(c,0.); // alpha nul : masque du ciel pour les rayons de soleil
+    #endif
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
+// Ciels photographiés (HDRI de Poly Haven, licence CC0), chargés à la demande puis analysés :
+// direction du soleil, couleur moyenne du ciel et du sol (pour accorder la photo aux couleurs de l'arène)
+const SKYPH = (() => {
+  const cache = new Map(), lum = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  function analyse(tex) {
+    const { data: D, width: w, height: h } = tex.image, F = THREE.DataUtils.fromHalfFloat;
+    let best = -1, bi = 0; const px = [];
+    for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) { const i = (y * w + x) * 4, r = F(D[i]), g = F(D[i + 1]), b = F(D[i + 2]); px.push(y, r, g, b); if (r + g + b > best) { best = r + g + b; bi = y * w + x; } }
+    // moyenne robuste : on écrête d'abord à 4 fois la luminance médiane du ciel
+    const skyL = []; for (let k = 0; k < px.length; k += 4) if (px[k] < h * 0.47) skyL.push(lum([px[k + 1], px[k + 2], px[k + 3]]));
+    skyL.sort((a, b) => a - b); const cl = 4 * (skyL[skyL.length >> 1] || 1);
+    const sky = [0, 0, 0], gnd = [0, 0, 0]; let ns = 0, ng = 0;
+    for (let k = 0; k < px.length; k += 4) {
+      const y = px[k], c = [px[k + 1], px[k + 2], px[k + 3]], l = lum(c), f = Math.min(1, cl / Math.max(l, 1e-5));
+      if (y < h * 0.47) { for (let j = 0; j < 3; j++) sky[j] += c[j] * f; ns++; } else if (y > h * 0.53) { for (let j = 0; j < 3; j++) gnd[j] += c[j] * f; ng++; }
+    }
+    const x = bi % w, y = (bi / w) | 0;
+    return { tex, clamp: cl, sky: sky.map(v => v / ns), gnd: gnd.map(v => v / ng), phi: ((x + 0.5) / w - 0.5) * Math.PI * 2 };
+  }
+  return {
+    lum,
+    get(f) {
+      if (!cache.has(f)) cache.set(f, new RGBELoader().loadAsync('ciel/' + f + '.hdr').then(analyse).catch(e => { cache.delete(f); throw e; }));
+      return cache.get(f);
+    },
+  };
+})();
+// Rayons de soleil (rayons crépusculaires) et flou de vitesse, sur l'image HDR avant le halo
+const RaysShader = {
+  defines: { STEPS: 24 },
+  uniforms: { tDiffuse: { value: null }, sunUV: { value: new THREE.Vector2(0.5, 0.5) }, rays: { value: 0 }, rayCol: { value: new THREE.Color(1, 0.9, 0.7) }, blur: { value: 0 }, aspect: { value: 1.7 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 sunUV; uniform float rays, blur, aspect; uniform vec3 rayCol; varying vec2 vUv;
+    void main(){ vec4 base = texture2D(tDiffuse, vUv); vec3 col = base.rgb;
+      if(blur > 0.0005){ // flou radial : le bord de l'image file vers l'extérieur
+        vec2 dc = vUv - 0.5; float k = blur * smoothstep(0.12, 0.7, length(dc) * 1.4); vec3 acc = col;
+        for(int i = 1; i < 8; i++) acc += texture2D(tDiffuse, vUv - dc * k * float(i) / 7.).rgb;
+        col = acc / 8.; }
+      if(rays > 0.001){ // on remonte vers le soleil : seul le ciel visible (alpha nul) autour du soleil éclaire, les gradins et le velum font de l'ombre
+        vec2 dl = (vUv - sunUV) * (0.95 / float(STEPS)); vec2 uv = vUv; float dec = 1., sum = 0., k = exp(-2.6 / float(STEPS));
+        for(int i = 0; i < STEPS; i++){ uv -= dl; float a = texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).a;
+          vec2 q = (uv - sunUV) * vec2(aspect, 1.); float e = 1. - smoothstep(0., 0.42, length(q));
+          sum += (1. - a) * e * e * dec; dec *= k; }
+        col += rayCol * (sum * rays * 2.2 / float(STEPS)); }
+      gl_FragColor = vec4(col, 1.); }`,
+};
 // Étalonnage final : contraste, saturation, teinte et vignettage (après la conversion sRGB)
 const GradeShader = {
   uniforms: { tDiffuse: { value: null }, sat: { value: 1.08 }, con: { value: 1.06 }, tint: { value: new THREE.Color(1, 1, 1) }, vig: { value: 0.32 }, lift: { value: 0.0 } },
@@ -5104,11 +5383,14 @@ class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.scene = new THREE.Scene();
-    this.skyU = { sunDir: { value: new THREE.Vector3() }, hor: { value: new THREE.Color() }, top: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, clouds: { value: 0.3 }, night: { value: 0 }, uT: { value: 0 }, flash: { value: 0 } };
+    this.skyU = { sunDir: { value: new THREE.Vector3() }, hor: { value: new THREE.Color() }, top: { value: new THREE.Color() }, sunCol: { value: new THREE.Color() }, clouds: { value: 0.3 }, night: { value: 0 }, uT: { value: 0 }, flash: { value: 0 },
+      photo: { value: null }, pMix: { value: 0 }, pEnv: { value: 0 }, pYaw: { value: 0 }, pClamp: { value: 1 }, pGain: { value: new THREE.Vector3(1, 1, 1) }, pGround: { value: new THREE.Vector3(1, 1, 1) } };
     const skyMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.skyU,
       vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: SKY_FRAG });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), skyMat); this.scene.add(this.sky);
-    this.envScene = new THREE.Scene(); this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), skyMat));
+    // la sphère qui sert à calculer l'éclairage d'ambiance utilise la variante ENV du ciel (photo jusque sous l'horizon)
+    const envMat = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.skyU, defines: { ENV: 1 }, vertexShader: skyMat.vertexShader, fragmentShader: SKY_FRAG });
+    this.envScene = new THREE.Scene(); this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), envMat));
     this.pmrem = new THREE.PMREMGenerator(this.renderer);
     this.hemi = new THREE.HemisphereLight(0xbdd3f0, 0xc8975c, 0.6); this.scene.add(this.hemi);
     const sun = this.sun = new THREE.DirectionalLight(0xffd29a, 2.9);
@@ -5117,7 +5399,7 @@ class Game {
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
     this.scene.add(sun, sun.target);
     this.dust = new Dust(this.scene); this.marks = new Marks(this.scene); this.puddles = new Puddles(this.scene); this.rain = new Rain(this.scene);
-    this.javelins = new Javelins(this);
+    this.javelins = new Javelins(this); this.fx = new FX(this);
     this.sound = new Sound(); this.input = new InputManager(); this.net = new Net(this);
     this.racers = []; this.views = []; this.debris = []; this.obstacles = []; this.loose = [];
     this.replays = new Replay(this); this.replay = null; this.photo = null; this.rules = {}; this.kind = 'demo'; this.ctx = {}; this.ghost = null; this.rec = null; this.player = null;
@@ -5148,9 +5430,78 @@ class Game {
     this.renderer.toneMappingExposure = m.exposure;
     const u = this.skyU; u.sunDir.value.copy(sd); u.hor.value.set(m.sky.hor); u.top.value.set(m.sky.top); u.sunCol.value.set(m.sky.sunCol); u.clouds.value = m.sky.clouds; u.night.value = m.sky.night || 0;
     this.dust.mat.uniforms.uColor.value.set(m.sand).offsetHSL(0, -0.1, 0.1);
-    this.marks.mat.color.set(m.sand).multiplyScalar(0.55);
+    this.marks.mat.color.set(m.sand).multiplyScalar(1.15);
+    this.dust.light = clamp(m.sunI / 2.8 * 0.8 + m.hemi[2] * 0.5, 0.12, 1);
     this.rain.mesh.visible = !!m.rain;
-    // éclairage d'ambiance par l'environnement (reflets sur le bronze, satin des robes)
+    this.duskK = 0; this.raysNow = m.rays || 0; this.hemiI = m.hemi[2]; this.track.torchK = 1; this.lit = false;
+    this.skyPhoto();
+  }
+  // ---------- Crépuscule : du jour de l'arène à la nuit, au fil de la course ----------
+  // étapes : jour (celui de l'arène) → coucher du soleil → soleil sous l'horizon → nuit sous la lune
+  lightAt(k) {
+    const m = this.map, D = this.duskKeys ||= [
+      { k: 0.5, el: 0.07, sunColor: 0xff8a45, sunI: 2.1, hemi: [0x9088b8, 0x5a3a2a, 0.45], fog: [0xc08868, 120, 700], exposure: 1.1, sky: { hor: 0xff9a5c, top: 0x2f3a6c, sunCol: 0xffb070, night: 0 }, rays: 0.9 },
+      { k: 0.74, el: -0.05, sunColor: 0xff6030, sunI: 0.06, hemi: [0x4a4a7a, 0x3a2a20, 0.3], fog: [0x3a3050, 100, 520], exposure: 1.25, sky: { hor: 0x8a4a5a, top: 0x121a36, sunCol: 0xff7040, night: 0.4 }, rays: 0 },
+      { k: 1, moon: true, sunColor: 0x9db4ff, sunI: 0.6, hemi: [0x34416e, 0x2a1a10, 0.25], fog: [0x0d1222, 90, 430], exposure: 1.3, sky: { hor: 0x1a2038, top: 0x03050d, sunCol: 0xcad6ff, night: 1 }, rays: 0 },
+    ];
+    const day = { k: 0, el: null, sunColor: m.sunColor, sunI: m.sunI, hemi: m.hemi, fog: m.fog, exposure: m.exposure, sky: { ...m.sky, night: m.sky.night || 0 }, rays: m.rays || 0 };
+    const keys = [day, ...D]; let i = 0; while (i < keys.length - 2 && k > keys[i + 1].k) i++;
+    const A = keys[i], B = keys[i + 1], t = clamp((k - A.k) / (B.k - A.k), 0, 1), e = t * t * (3 - 2 * t);
+    const C = (a, b) => _col1.set(a).lerp(_col2.set(b), e).getHex(), N = (a, b) => lerp(a, b, e);
+    // direction du soleil : même azimut, il descend ; la lune se lève à l'opposé une fois le soleil couché
+    const s0 = new THREE.Vector3(...m.sun).normalize(), az = Math.atan2(s0.z, s0.x), el0 = Math.asin(s0.y);
+    const elOf = K => K.el === null ? el0 : K.el, dir = new THREE.Vector3();
+    if (B.moon) dir.set(-Math.cos(az) * 0.7, 0.62, -Math.sin(az) * 0.7).normalize();
+    else { const el = N(elOf(A), elOf(B)); dir.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el)); }
+    const sunI = B.moon ? N(0, B.sunI) : N(A.sunI, B.sunI);
+    return { dir, sunColor: C(A.sunColor, B.sunColor), sunI, hemi: [C(A.hemi[0], B.hemi[0]), C(A.hemi[1], B.hemi[1]), N(A.hemi[2], B.hemi[2])], fog: [C(A.fog[0], B.fog[0]), N(A.fog[1], B.fog[1]), N(A.fog[2], B.fog[2])],
+      exposure: N(A.exposure, B.exposure), sky: { hor: C(A.sky.hor, B.sky.hor), top: C(A.sky.top, B.sky.top), sunCol: C(A.sky.sunCol, B.sky.sunCol), night: N(A.sky.night || 0, B.sky.night) }, rays: N(A.rays, B.rays) };
+  }
+  applyLight(k) {
+    const L = this.lightAt(k), u = this.skyU, m = this.map;
+    this.sunDir.copy(L.dir); u.sunDir.value.copy(L.dir); this.sun.color.set(L.sunColor); this.sun.intensity = L.sunI;
+    this.hemi.color.set(L.hemi[0]); this.hemi.groundColor.set(L.hemi[1]); this.hemiI = L.hemi[2];
+    this.scene.fog.color.set(L.fog[0]); this.scene.fog.near = L.fog[1]; this.scene.fog.far = L.fog[2];
+    this.renderer.toneMappingExposure = L.exposure;
+    u.hor.value.set(L.sky.hor); u.top.value.set(L.sky.top); u.sunCol.value.set(L.sky.sunCol); u.night.value = L.sky.night;
+    this.raysNow = L.rays; // au couchant, les rayons s'allongent ; ils disparaissent avec le soleil
+    this.track.torchK = m.torches ? 1 : clamp((k - 0.45) / 0.3, 0, 1);
+    this.dust.light = clamp(L.sunI / 2.8 * 0.8 + L.hemi[2] * 0.5 + this.track.torchK * 0.15 * (m.torches ? 0 : 1), 0.12, 1);
+    this.lightLevel = L; this.lastEnvK ??= -1;
+    if (Math.abs(k - this.lastEnvK) > 0.03 || k === 0) { this.lastEnvK = k; this.skyGains(); this.makeEnv(); }
+    if (this.composer?.bloom) this.composer.bloom.strength = m.torches ? 0.5 : lerp(0.14, 0.45, clamp((k - 0.5) / 0.5, 0, 1));
+  }
+  duskUpdate(dt) {
+    let tg = 0;
+    if (this.phase !== 'countdown') { const l = this.leader(); tg = l ? clamp((l.prog - (this.prog0 ?? 0)) / (this.laps * LAP), 0, 1) : 0; if (this.phase === 'done') tg = Math.max(tg, this.duskK); }
+    const k = this.duskK + (tg - this.duskK) * Math.min(1, dt * 0.8);
+    if (Math.abs(k - this.duskK) > 0.0005) { this.duskK = k; this.applyLight(k); }
+  }
+  // Ciel photographié de l'arène (sauf en qualité Basse) : chargé en tâche de fond, puis l'éclairage est recalculé
+  skyPhoto() {
+    const u = this.skyU, P = this.map.photo, key = this.mapKey;
+    u.pMix.value = u.pEnv.value = 0; this.photoSky = null;
+    if (P && settings.quality !== 'low') SKYPH.get(P.f).then(ph => {
+      if (this.mapKey !== key || settings.quality === 'low') return;
+      this.photoSky = ph; u.photo.value = ph.tex; u.pMix.value = P.mix; u.pEnv.value = P.env ?? 0.85; u.pClamp.value = ph.clamp;
+      this.skyGains(); this.makeEnv();
+    }).catch(e => console.warn('Ciel photographié indisponible', e));
+    this.makeEnv();
+  }
+  // Accorde la photo aux couleurs actuelles du ciel de l'arène, et l'oriente vers son soleil
+  skyGains() {
+    const ph = this.photoSky; if (!ph) return;
+    const u = this.skyU, T = this.map.photo.tint ?? 0.5, tgt = u.hor.value.clone().lerp(u.top.value, 0.6), sand = new THREE.Color(this.map.sand);
+    const fit = (src, col, Lt, k, out) => {
+      const Ls = Math.max(SKYPH.lum(src), 1e-5), c = [col.r, col.g, col.b], Lc = Math.max(SKYPH.lum(c), 1e-5);
+      out.set(...c.map((v, j) => (Lt / Ls) * lerp(1, (v / Lc) / Math.max(src[j] / Ls, 0.05), k)));
+    };
+    const Lt = SKYPH.lum([tgt.r, tgt.g, tgt.b]);
+    fit(ph.sky, tgt, Lt, T, u.pGain.value); fit(ph.gnd, sand, Lt * 0.8, 0.8, u.pGround.value);
+    const sd = u.sunDir.value; u.pYaw.value = ph.phi - Math.atan2(sd.z, sd.x);
+  }
+  // éclairage d'ambiance par l'environnement (reflets sur le bronze, satin des robes, rebond du sable)
+  makeEnv() {
     this.envRT?.dispose(); this.envRT = this.pmrem.fromScene(this.envScene, 0.04);
     this.scene.environment = this.envRT.texture;
   }
@@ -5164,6 +5515,7 @@ class Game {
     const sc = this.sun.shadow.camera; sc.left = sc.bottom = -this.shadowExt; sc.right = sc.top = this.shadowExt; sc.updateProjectionMatrix();
     if (this.sun.shadow.mapSize.x !== ms) { this.sun.shadow.mapSize.set(ms, ms); this.sun.shadow.map?.dispose(); this.sun.shadow.map = null; }
     this.track.setQuality(q);
+    if ((q === 'low') !== (this.photoQ === 'low')) this.skyPhoto(); this.photoQ = q;
     this.composer = null; this.resize();
   }
   resize() { this.renderer.setSize(innerWidth, innerHeight, false); this.composer?.setSize(innerWidth, innerHeight); }
@@ -5174,8 +5526,12 @@ class Game {
     const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: q === 'mid' ? 2 : 4 });
     const c = new EffectComposer(this.renderer, rt); c.setPixelRatio(this.renderer.getPixelRatio()); c.setSize(innerWidth, innerHeight);
     c.addPass(new RenderPass(this.scene, cam));
+    // rayons de soleil et flou de vitesse (lisent le masque du ciel dans l'alpha : avant tout autre passe)
+    const rays = new ShaderPass(RaysShader); rays.material.defines.STEPS = q === 'ultra' ? 40 : q === 'high' ? 28 : 18; c.addPass(rays); c.rays = rays;
     if (q === 'high' || q === 'ultra') { const ao = new GTAOPass(this.scene, cam, innerWidth, innerHeight); ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1, thickness: 1, scale: 1 }); ao.blendIntensity = 0.85; c.addPass(ao); }
-    c.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), this.map.torches ? 0.5 : 0.14, 0.45, this.map.torches ? 0.8 : 0.95));
+    // profondeur de champ : seulement en mode photo et pendant les replays
+    const bk = new BokehPass(this.scene, cam, { focus: 10, aperture: 0.004, maxblur: 0.012 }); bk.enabled = false; c.addPass(bk); c.bokeh = bk;
+    c.bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), this.map.torches ? 0.5 : this.rules?.dusk ? lerp(0.14, 0.45, clamp((this.duskK - 0.5) / 0.5, 0, 1)) : 0.14, 0.45, this.map.torches ? 0.8 : 0.95); c.addPass(c.bloom);
     c.addPass(new OutputPass());
     const gr = new ShaderPass(GradeShader), G = this.map.grade || {};
     gr.uniforms.sat.value = G.sat ?? 1.08; gr.uniforms.con.value = G.con ?? 1.05; gr.uniforms.vig.value = G.vig ?? 0.3; gr.uniforms.lift.value = G.lift ?? 0; gr.uniforms.tint.value.set(G.tint ?? 0xffffff);
@@ -5200,6 +5556,11 @@ class Game {
       return r;
     });
     this.track.reset();
+    // crépuscule : flambeaux ajoutés si l'arène n'en a pas ; sinon on revient à l'éclairage de l'arène
+    this.prog0 = Math.max(...this.racers.map(r => r.prog));
+    if (this.rules.dusk && this.map.sky.night) this.rules = { ...this.rules, dusk: false }; // il fait déjà nuit
+    if (this.rules.dusk) this.track.ensureTorches();
+    if (this.rules.dusk || this.lit) { this.duskK = 0; this.lastEnvK = -1; this.applyLight(0); this.lit = !!this.rules.dusk; }
     if (this.map.puddles) for (let i = 0; i < 16; i++) { const s = rnd(40, LAP - 30), p = trPt(s, rnd(TR.lo + 2, TR.hi - 2)); this.puddles.add(p.x, p.z, rnd(1.0, 2.2), 'water', Infinity); }
     this.phase = 'countdown'; this.cd = this.mode === 'demo' ? 1.2 : 4.6; this.raceTime = 0; this.endT = 0; this.cdShown = 0;
     const locals = this.racers.filter(r => r.slot >= 0 && (r.ctrl === 'local' || this.mode === 'client')).sort((a, b) => a.slot - b.slot);
@@ -5240,7 +5601,7 @@ class Game {
     this.time += dt; const t = this.time;
     if (!S.drag) { S.idle += dt; if (S.idle > 3) S.yaw += dt * 0.1; }
     r.speed = S.gallop ? 15 : 0; r.throttle = S.gallop ? 1 : 0; r.markAcc = 0; r.animate(dt, t);
-    this.track.update(dt, t); this.dust.update(dt);
+    this.track.update(dt, t); this.dust.update(dt); this.fx.update(dt);
     CROWD_U.uT.value = t; this.skyU.uT.value = t; LOOK.CLOTH_U.uT.value = t;
     const cx = r.x + Math.sin(r.h) * 0.9, cz = r.z + Math.cos(r.h) * 0.9, a = r.h + S.yaw, cp = Math.cos(S.pitch);
     const dk = S.dist * (cam.aspect < 0.9 ? Math.min(1.7, 0.9 / cam.aspect) : 1);
@@ -5255,7 +5616,7 @@ class Game {
     for (const l of this.loose) this.scene.remove(l.g);
     for (const v of this.views) v.hud?.remove();
     this.racers = []; this.debris = []; this.loose = []; this.obstacles = []; this.views = [];
-    this.marks.clear(); this.dust.clear(); this.puddles.clear(); this.javelins.clear(); $('cd').textContent = ''; $('touch').classList.add('hide');
+    this.marks.clear(); this.dust.clear(); this.fx.clear(); this.puddles.clear(); this.javelins.clear(); $('cd').textContent = ''; $('touch').classList.add('hide');
   }
   toMenu() {
     this.paused = false; $('pause').classList.add('hide'); $('podium').classList.add('hide');
@@ -5349,10 +5710,14 @@ class Game {
     if (this.photo || this.replay || this.views.length !== 1 || !(this.mode === 'solo' || this.mode === 'local') || this.phase === 'done') return;
     const v = this.views[0], t = this.viewTarget(v) || this.leader(), cam = v.cam;
     const yaw = Math.atan2(cam.position.x - t.x, cam.position.z - t.z);
-    this.photo = { t, yaw, pitch: 0.28, dist: 9, f: 0, was: this.paused }; this.paused = true;
+    this.photo = { t, yaw, pitch: 0.28, dist: 9, f: 0, was: this.paused, dof: settings.dof !== false }; this.paused = true; this.setDof(this.photo.dof);
     $('huds').style.visibility = 'hidden'; $('photo').classList.remove('hide'); $('touch').classList.add('hide'); this.setFilter(0);
   }
   stopPhoto() { if (!this.photo) return; this.setFilter(0); this.paused = this.photo.was; this.photo = null; $('huds').style.visibility = ''; $('photo').classList.add('hide'); }
+  setDof(on) {
+    if (this.photo) this.photo.dof = on; settings.dof = on;
+    $('phDof').textContent = 'Profondeur de champ : ' + (this.composer?.bokeh ? (on ? 'oui' : 'non') : 'indisponible en qualité Basse');
+  }
   setFilter(i) {
     const c = this.composer; if (this.photo) this.photo.f = i;
     $('phFilter').textContent = 'Filtre : ' + PHOTO_FILTERS[i][0] + (c ? '' : ' (qualité Basse : indisponible)');
@@ -5367,7 +5732,7 @@ class Game {
     p.pitch = clamp(p.pitch, -0.05, 1.35); p.dist = clamp(p.dist, 2.5, 40);
     const tx = p.t.x, tz = p.t.z;
     cam.position.set(tx + Math.sin(p.yaw) * Math.cos(p.pitch) * p.dist, Math.max(0.35, 1.2 + Math.sin(p.pitch) * p.dist), tz + Math.cos(p.yaw) * Math.cos(p.pitch) * p.dist);
-    cam.lookAt(tx, 1.2, tz); if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); }
+    cam.lookAt(tx, 1.2, tz); if (cam.fov !== 50) { cam.fov = 50; cam.updateProjectionMatrix(); } this.dofFocus = p.dist;
     this.sky.position.copy(cam.position);
   }
   savePhoto() {
@@ -5653,7 +6018,10 @@ class Game {
           const J = -1.3 * rel / (1 / ma + 1 / mb);
           a.vx -= nx * J / ma; a.vz -= nz * J / ma; b.vx += nx * J / mb; b.vz += nz * J / mb;
           const imp = -rel;
-          if (imp > 3 && a.hitCd <= 0) { a.damage(imp * 1.1 * mb / ma, 'choc', null, b); b.damage(imp * 1.1 * ma / mb, 'choc', null, a); a.hitCd = b.hitCd = 0.3; this.onImpact(a, imp); this.onImpact(b, imp); }
+          if (imp > 3 && a.hitCd <= 0) {
+            a.damage(imp * 1.1 * mb / ma, 'choc', null, b); b.damage(imp * 1.1 * ma / mb, 'choc', null, a); a.hitCd = b.hitCd = 0.3; this.onImpact(a, imp); this.onImpact(b, imp);
+            this.fx.spark(ca.x + nx * ca.r, 0.6, ca.z + nz * ca.r, Math.min(28, imp * 3) | 0, (a.vx + b.vx) / 2, (a.vz + b.vz) / 2, 5);
+          }
         }
         // roues à pointes : frottement roue contre roue, ou roue contre chevaux
         if ((ia === 0 || ib === 0) && a.grindCd <= 0 && b.grindCd <= 0 && this.phase === 'race' && this.raceTime > 4) {
@@ -5662,6 +6030,7 @@ class Game {
           else if (ia === 0) { b.damage(dmg + 3, 'piques', cb, a); this.hudFor(b, 'Chevaux lacérés !', 1); }
           else { a.damage(dmg + 3, 'piques', ca, b); this.hudFor(a, 'Chevaux lacérés !', 1); }
           a.grindCd = b.grindCd = 0.6;
+          this.fx.spark(ca.x + nx * ca.r, 0.45, ca.z + nz * ca.r, 26, (a.vx + b.vx) / 2, (a.vz + b.vz) / 2, 6);
           if (this.isNear(a, 30)) this.sound.burst('highpass', 3000, 0.18, 0.35);
         }
         // faux des moyeux : coup latéral actif
@@ -5670,6 +6039,7 @@ class Game {
           const side = (y.x - x.x) * -Math.cos(x.h) + (y.z - x.z) * Math.sin(x.h);
           if (Math.sign(side) === x.strikeDir) {
             x.strikeT = 0; y.damage(15 * x.scythe, 'faux', null, x); y.vx += nx * s * 3; y.vz += nz * s * 3; this.crowd(x, 12, 'Coup de faux');
+            this.fx.spark((x.x + y.x) / 2, 0.45, (x.z + y.z) / 2, 40, (x.vx + y.vx) / 2, (x.vz + y.vz) / 2, 7);
             this.excite = Math.min(1.5, this.excite + 0.3);
             this.hudFor(y, 'Roue entaillée !', 1.5); this.hudFor(x, 'Les faux mordent !', 1.5);
             if (this.isNear(x, 30)) { this.sound.hit(1); this.sound.burst('highpass', 3500, 0.2, 0.4); }
@@ -5683,7 +6053,7 @@ class Game {
       if (d >= rr || d < 1e-4) continue;
       const nx = dx / d, nz = dz / d; r.x += nx * (rr - d); r.z += nz * (rr - d);
       const vn = r.vx * nx + r.vz * nz;
-      if (vn < 0) { r.vx -= nx * vn * 1.5; r.vz -= nz * vn * 1.5; if (-vn > 3 && r.hitCd <= 0) { r.damage(Math.min(14, -vn * 2.2), 'débris'); r.hitCd = 0.7; this.onImpact(r, -vn); } }
+      if (vn < 0) { r.vx -= nx * vn * 1.5; r.vz -= nz * vn * 1.5; if (-vn > 3 && r.hitCd <= 0) { r.damage(Math.min(14, -vn * 2.2), 'débris'); r.hitCd = 0.7; this.onImpact(r, -vn); this.dust.burst(ob.x, ob.z, 8, r.vx, r.vz, 1.5); this.fx.splinter(ob.x, 0.4, ob.z, r.vx, r.vz, 5); } }
       r.sync();
     }
   }
@@ -5707,7 +6077,7 @@ class Game {
     }
     this.flash = Math.max(0, this.flash - dt * (this.flash > 0.5 ? 6 : 2.5));
     const fl = this.flash > 0.3 ? this.flash * (Math.random() < 0.5 ? 1 : 0.4) : this.flash;
-    this.skyU.flash.value = fl * 0.6; this.hemi.intensity = this.map.hemi[2] + fl * 2.5;
+    this.skyU.flash.value = fl * 0.6; this.hemi.intensity = (this.hemiI ?? this.map.hemi[2]) + fl * 2.5;
   }
   // ---------- Boucle ----------
   frame(now) {
@@ -5719,7 +6089,7 @@ class Game {
     if (this.replay) {
       this.replay.update(rdt); this.scene.updateMatrixWorld();
       for (const r of this.racers) r.updateReins(); for (const p of this.replays.proxies.values()) p.updateReins();
-      this.track.update(rdt, this.time); this.dust.update(rdt * 0.45); this.render(); return;
+      this.track.update(rdt, this.time); this.dust.update(rdt * 0.45); this.fx.update(rdt * 0.45); this.render(); return;
     }
     if (this.paused) { this.render(); return; }
     // ralenti après un naufragium (hors ligne)
@@ -5739,9 +6109,10 @@ class Game {
     if ((this.mode === 'solo' || this.mode === 'local') && this.phase !== 'done') this.replays.record(dt);
     this.javelins.update(dt);
     this.updateLoose(dt, t);
-    this.track.update(dt, t); this.dust.update(dt); this.puddles.update(dt);
+    this.track.update(dt, t); this.dust.update(dt); this.fx.update(dt); this.puddles.update(dt);
     if (this.views[0]) this.rain.update(dt, this.views[0].cam);
     this.weather(dt);
+    if (this.rules.dusk) this.duskUpdate(dt);
     this.excite = Math.max(0.15, this.excite - dt * 0.25);
     CROWD_U.uT.value = t; CROWD_U.uE.value = 0.15 + this.excite * 0.6; this.skyU.uT.value = t; LOOK.CLOTH_U.uT.value = t;
     this.scene.updateMatrixWorld();
@@ -5767,6 +6138,20 @@ class Game {
     this.sun.target.position.set(f.x, 0, f.z); this.sun.position.copy(this.sunDir).multiplyScalar(300).add(this.sun.target.position);
     this.track.focus = (this.focusV ||= new THREE.Vector3()).copy(f);
   }
+  // Réglages du post-traitement pour l'image en cours : rayons vers le soleil, flou de vitesse, profondeur de champ
+  postFx(v) {
+    const c = this.composer, cam = v.cam; if (!c?.rays) return;
+    const u = c.rays.uniforms, sd = this.skyU.sunDir.value; let k = this.raysNow ?? (this.map.rays || 0);
+    if (k > 0) {
+      cam.updateMatrixWorld(); _a.copy(sd).multiplyScalar(500).add(cam.position).project(cam); cam.getWorldDirection(_b);
+      const off = Math.max(Math.abs(_a.x), Math.abs(_a.y)); k *= _b.dot(sd) > 0 ? clamp((1.9 - off) / 0.9, 0, 1) : 0;
+      u.sunUV.value.set(_a.x * 0.5 + 0.5, _a.y * 0.5 + 0.5); u.rayCol.value.copy(this.sun.color); u.aspect.value = cam.aspect;
+    }
+    u.rays.value = k;
+    const r = v.r, sp = r && !r.crashed && this.inRace && !this.replay && !this.photo && !this.paused && v.rig.mode === 0 ? r.speed / r.P.maxV : 0;
+    u.blur.value = clamp((sp - 0.72) / 0.28, 0, 1) * 0.035 + (r && r.boost > 0 && sp > 0.5 ? 0.01 : 0);
+    if (c.bokeh) { const on = !!(this.replay || (this.photo && this.photo.dof)); c.bokeh.enabled = on; if (on) c.bokeh.uniforms.focus.value = this.dofFocus || 10; }
+  }
   render() {
     const W = innerWidth, H = innerHeight, R = this.renderer;
     // derrière le menu : l'image est décalée vers la droite pour ne pas être cachée par le panneau
@@ -5776,9 +6161,9 @@ class Game {
       const v = this.views[0];
       if (Math.abs(v.cam.aspect - W / H) > 1e-3) { v.cam.aspect = W / H; v.cam.updateProjectionMatrix(); }
       this.sky.position.copy(v.cam.position);
-      this.dust.mat.uniforms.uScale.value = H * R.getPixelRatio() / (2 * Math.tan(v.cam.fov * Math.PI / 360));
+      this.dust.mat.uniforms.uScale.value = H * R.getPixelRatio() / (2 * Math.tan(v.cam.fov * Math.PI / 360)); this.fx.scale(this.dust.mat.uniforms.uScale.value);
       R.setScissorTest(false); R.setViewport(0, 0, W, H);
-      this.composer.render(); return;
+      this.postFx(v); this.composer.render(); return;
     }
     const multi = this.views.length > 1; R.setScissorTest(multi);
     for (const v of this.views) {
@@ -5786,7 +6171,7 @@ class Game {
       R.setViewport(px, py, pw, ph); if (multi) R.setScissor(px, py, pw, ph);
       if (Math.abs(v.cam.aspect - pw / ph) > 1e-3) { v.cam.aspect = pw / ph; v.cam.updateProjectionMatrix(); }
       this.sky.position.copy(v.cam.position);
-      this.dust.mat.uniforms.uScale.value = ph * R.getPixelRatio() / (2 * Math.tan(v.cam.fov * Math.PI / 360));
+      this.dust.mat.uniforms.uScale.value = ph * R.getPixelRatio() / (2 * Math.tan(v.cam.fov * Math.PI / 360)); this.fx.scale(this.dust.mat.uniforms.uScale.value);
       R.render(this.scene, v.cam);
     }
   }
@@ -5899,7 +6284,7 @@ $('stBody').onclick = e => ui.stableClick(e);
 $('btnEvGo').onclick = () => ui.evGo();
 $('bdTabs').onclick = e => { const b = e.target.closest('[data-bd]'); if (b) ui.boards(b.dataset.bd); };
 $('pubList').onclick = e => { const b = e.target.closest('[data-pub]'); if (b) { saveProfile(); game.net.join(b.dataset.pub); } };
-$('onPublic').onchange = $('onRanked').onchange = () => { if (game.net.host) { game.net.setPres({ cfg: game.net.cfg() }); game.net.advertise(); } };
+$('onPublic').onchange = $('onRanked').onchange = $('onDusk').onchange = () => { if (game.net.host) { game.net.setPres({ cfg: game.net.cfg() }); game.net.advertise(); } };
 $('pfShow').onclick = () => { ui.codeShown = !ui.codeShown; $('pfCode').textContent = ui.codeShown ? PROF.fmtCode() : '••••-••••-••••'; $('pfShow').textContent = ui.codeShown ? 'Masquer' : 'Afficher'; };
 $('pfCopy').onclick = async () => { if (!PROF.code) return; try { await navigator.clipboard.writeText(PROF.fmtCode()); $('pfStatus').textContent = 'Code copié. Gardez-le en lieu sûr.'; } catch (e) { $('pfStatus').textContent = 'Copie refusée : affichez le code et recopiez-le.'; } };
 $('pfSave').onclick = () => {
@@ -5928,6 +6313,7 @@ addEventListener('keydown', e => {
 $('phFilter').onclick = () => game.photo && game.setFilter((game.photo.f + 1) % PHOTO_FILTERS.length);
 $('phSave').onclick = () => game.photo && game.savePhoto();
 $('phQuit').onclick = () => game.stopPhoto();
+$('phDof').onclick = () => game.setDof(!(game.photo?.dof));
 {
   let drag = null;
   $('c').addEventListener('pointerdown', e => { if (game.photo) drag = [e.clientX, e.clientY]; });
