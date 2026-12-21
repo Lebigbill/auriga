@@ -149,6 +149,7 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
 /* ---------- atelier ---------- */
 #pAtelier{width:min(520px,100%);display:flex;flex-direction:column;overflow:hidden}#pAtelier.hide{display:none}
 #atBody{flex:1 1 auto;min-height:120px;overflow:auto;margin:0 -8px;padding:0 8px}
+.credit{margin:8px 0 0;text-align:center;font-size:11px;opacity:.6;letter-spacing:.03em}.credit a{color:inherit}
 #pAtelier .tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}#pAtelier .tabs button{font-size:12px;padding:6px 4px;min-height:34px;letter-spacing:0}
 #pAtelier>*{flex:none}#pAtelier>#atBody{flex:1 1 auto}
 #pAtelier .note#atNote{margin:6px 0 0;font-size:13px;line-height:1.35}
@@ -200,6 +201,7 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
       <button class="tile" data-go="local"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="9" width="36" height="30" rx="3"/><path d="M6 24 h36"/><circle cx="17" cy="16.5" r="2.5"/><circle cx="17" cy="31.5" r="2.5"/></svg><b>Écran partagé</b><small>2 à 4 joueurs, clavier et manettes</small></button>
     </div>
     <div class="minor"><button class="alt" data-go="boards">Classements</button><button class="alt" data-go="profile">Profil</button><button class="alt" data-go="help">Commandes</button><button class="alt" data-go="settings">Réglages</button></div>
+    <p class="credit">Music/SFX by VidAssets — <a href="https://vidassets.io" target="_blank" rel="noopener">vidassets.io</a></p>
   </div>
 
   <div class="panel hide" id="pHelp">
@@ -331,6 +333,8 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
     <div class="stack">
       <label class="f">Qualité graphique<select id="selQuality"><option value="low">Basse (rapide)</option><option value="mid">Moyenne</option><option value="high">Haute (occlusion, halo)</option><option value="ultra">Ultra (ombres fines, MSAA)</option></select></label>
       <label class="f">Volume<input type="range" id="vol" min="0" max="1" step="0.05" style="min-height:44px"></label>
+      <label class="f">Musique du menu<input type="range" id="musVol" min="0" max="1" step="0.05" style="min-height:44px"></label>
+      <p class="note">Sons et musique : <a href="https://vidassets.io" target="_blank" rel="noopener" style="color:inherit">VidAssets</a> (Music/SFX by VidAssets — https://vidassets.io).</p>
       <div>
         <table class="keys" id="keyTable"></table>
         <p class="note">Cliquez sur une touche puis appuyez sur la nouvelle. Les touches sont physiques : sur AZERTY, la position W/A/S/D correspond à Z/Q/S/D.</p>
@@ -842,7 +846,7 @@ const DEFAULT_BINDS = [
 ];
 const ALT_BINDS = [{}, { whip: 'NumpadEnter', throw: 'Numpad3', strikeL: 'KeyK', strikeR: 'KeyL', favor: 'KeyH', cam: 'KeyJ' }];
 const ACTIONS = [['up', 'Accélérer'], ['down', 'Freiner'], ['left', 'Gauche'], ['right', 'Droite'], ['whip', 'Fouet'], ['throw', 'Lancer un pilum'], ['strikeL', 'Coup à gauche'], ['strikeR', 'Coup à droite'], ['favor', 'Faveur de la foule'], ['cam', 'Caméra']];
-let settings = { quality: 'high', vol: 0.7, binds: JSON.parse(JSON.stringify(DEFAULT_BINDS)), nick: '', team: 0, type: 'biga', diff: 1, laps: 3, map: 'maximus', ghost: 'mine', players: [{ team: 0, type: 'biga' }, { team: 1, type: 'quadriga' }, { team: 2, type: 'biga' }, { team: 4, type: 'biga' }] };
+let settings = { quality: 'high', vol: 0.7, mus: 0.45, binds: JSON.parse(JSON.stringify(DEFAULT_BINDS)), nick: '', team: 0, type: 'biga', diff: 1, laps: 3, map: 'maximus', ghost: 'mine', players: [{ team: 0, type: 'biga' }, { team: 1, type: 'quadriga' }, { team: 2, type: 'biga' }, { team: 4, type: 'biga' }] };
 try { const s = JSON.parse(localStorage.getItem('auriga-settings') || 'null'); if (s) settings = { ...settings, ...s }; } catch (e) {}
 settings.binds = DEFAULT_BINDS.map((d, i) => ({ ...d, ...(settings.binds?.[i] || {}) }));
 if (!MAPS[settings.map]) settings.map = 'maximus';
@@ -851,12 +855,18 @@ const saveSettings = () => { try { localStorage.setItem('auriga-settings', JSON.
 // =====================================================================
 //  Son procédural (Web Audio)
 // =====================================================================
+// sons enregistrés (VidAssets, « Music/SFX by VidAssets — https://vidassets.io »), hébergés sur Supabase et non dans le dépôt :
+// la licence interdit de les diffuser comme fichiers séparés. S'ils ne se chargent pas, les sons de synthèse restent seuls.
+const SONS_URL = 'https://zgdrioexyqmmqpbqcbxc.supabase.co/storage/v1/object/public/auriga-sons/';
+const SONS = { foule: 'foule.mp3', acclam: 'acclamations.mp3', galop: 'galop.wav', fracas: 'fracas.mp3', ebroue: 'ebrouement.mp3', musique: 'musique.mp3' };
 class Sound {
-  constructor() { this.ctx = null; this.vol = settings.vol; }
+  constructor() { this.ctx = null; this.vol = settings.vol; this.musVol = settings.mus ?? 0.45; this.buf = {}; this.wantMusic = false; }
   init() {
     if (this.ctx) { this.ctx.resume?.(); return; }
     try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
     const c = this.ctx; this.master = c.createGain(); this.master.gain.value = this.vol; this.master.connect(c.destination);
+    this.mus = c.createGain(); this.mus.gain.value = 0; this.mus.connect(this.master);
+    this.loadSamples();
     const len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.noise = buf;
@@ -869,6 +879,34 @@ class Sound {
     this.rain = this.loop(buf, 'highpass', 1800, 0, 0.5);
     this.fire = this.loop(bb, 'bandpass', 500, 0, 0.8);
   }
+  // ---------- sons enregistrés ----------
+  loadSamples() {
+    for (const [k, f] of Object.entries(SONS)) fetch(SONS_URL + f).then(r => { if (!r.ok) throw new Error(f + ' : ' + r.status); return r.arrayBuffer(); })
+      .then(a => new Promise((ok, ko) => this.ctx.decodeAudioData(a, ok, ko))).then(b => { this.buf[k] = b; this.onSample(k); })
+      .catch(e => console.warn('Son enregistré indisponible :', e));
+  }
+  onSample(k) {
+    if (k === 'foule') this.crowdS = this.sampleLoop(this.buf.foule, 0);
+    else if (k === 'galop') this.gallopS = this.sampleLoop(this.buf.galop, 0);
+    else if (k === 'musique') { this.musicS = this.sampleLoop(this.buf.musique, 1, this.mus); this.music(this.wantMusic); }
+  }
+  sampleLoop(buf, gain, dest = this.master) {
+    const c = this.ctx, s = c.createBufferSource(); s.buffer = buf; s.loop = true;
+    const g = c.createGain(); g.gain.value = gain; s.connect(g).connect(dest); s.start(); return { s, g };
+  }
+  // joue un extrait d'un son enregistré (fondu de sortie) ; faux s'il n'est pas chargé
+  play(k, { gain = 1, rate = 1, off = 0, dur = 0, t0 = 0, fin = 0 } = {}) {
+    const c = this.ctx, b = this.buf[k]; if (!c || !b) return false;
+    const t = c.currentTime + t0, s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
+    const g = c.createGain(); g.gain.value = gain; s.connect(g).connect(this.master);
+    if (fin) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(gain, t + fin); } // fondu d'entrée quand on démarre au milieu
+    if (dur) { g.gain.setValueAtTime(gain, t + Math.max(0, dur - 0.6)); g.gain.linearRampToValueAtTime(0.0001, t + dur); s.start(t, off, dur + 0.05); } else s.start(t, off);
+    return true;
+  }
+  // musique du menu : elle tourne en boucle, on ne fait que monter ou couper son volume
+  music(on) { this.wantMusic = on; if (!this.mus) return; const t = this.ctx.currentTime; this.mus.gain.cancelScheduledValues(t); this.mus.gain.setTargetAtTime(on ? this.musVol : 0, t, on ? 1.2 : 0.4); }
+  setMus(v) { this.musVol = v; if (this.wantMusic) this.music(true); }
+  ebroue(t0 = 0) { this.play('ebroue', { gain: 0.6, off: 1.5 * ((Math.random() * 5) | 0), dur: 1.4, t0, rate: rnd(0.95, 1.05) }); } // 5 ébrouements de 1,5 s
   loop(buf, type, freq, gain, q = 1) {
     const c = this.ctx, s = c.createBufferSource(); s.buffer = buf; s.loop = true;
     const f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
@@ -887,10 +925,10 @@ class Sound {
     const g = c.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
     o.connect(g).connect(this.master); o.start(t); o.stop(t + dur + 0.05);
   }
-  hoof(k) { this.burst('lowpass', 300, 0.07, 0.22 * k); this.tone(rnd(80, 95), 0.08, 0.16 * k, 'sine', 0, -30); }
+  hoof(k, own) { if (own && this.gallopS && k > 0.3) return; this.burst('lowpass', 300, 0.07, 0.22 * k); this.tone(rnd(80, 95), 0.08, 0.16 * k, 'sine', 0, -30); } // ses propres chevaux : galop enregistré
   whip() { this.burst('highpass', 2600, 0.05, 0.7); this.burst('bandpass', 4200, 0.12, 0.25, 2, 0.02); }
   hit(k) { this.burst('lowpass', 500, 0.25, 0.5 * k); this.tone(60, 0.25, 0.4 * k, 'triangle'); }
-  crash() { this.burst('lowpass', 900, 1.1, 0.9); this.burst('bandpass', 2000, 0.6, 0.4, 0.8, 0.1); this.tone(70, 0.8, 0.6, 'triangle', 0, -40); this.burst('highpass', 3000, 0.3, 0.3, 1, 0.25); }
+  crash() { if (this.play('fracas', { gain: 0.95, off: 3 * ((Math.random() * 4) | 0), dur: 2.9, rate: rnd(0.92, 1.05) })) { this.tone(70, 0.8, 0.5, 'triangle', 0, -40); return; } this.burst('lowpass', 900, 1.1, 0.9); this.burst('bandpass', 2000, 0.6, 0.4, 0.8, 0.1); this.tone(70, 0.8, 0.6, 'triangle', 0, -40); this.burst('highpass', 3000, 0.3, 0.3, 1, 0.25); }
   throwJ() { this.burst('bandpass', 700, 0.35, 0.35, 3); this.tone(300, 0.3, 0.05, 'sine', 0, -150); }
   pierce() { this.burst('highpass', 1500, 0.12, 0.5); this.tone(180, 0.2, 0.3, 'square', 0, -120); }
   squelch() { this.burst('lowpass', 400, 0.3, 0.35, 4); }
@@ -906,14 +944,17 @@ class Sound {
       o.connect(flt).connect(g).connect(this.master); o.start(t); v.start(t); o.stop(t + du + 0.15); v.stop(t + du + 0.15);
     }
   }
-  roar() { this.burst('bandpass', 700, 2.4, 0.9, 0.6); this.burst('bandpass', 1500, 1.8, 0.45, 0.9, 0.1); this.horn([[294, 0, .2], [392, .22, .2], [494, .44, .6]]); }
+  roar() { if (this.play('acclam', { gain: 0.85, off: rnd(0, Math.max(0, (this.buf.acclam?.duration || 0) - 5)), dur: 4.5, fin: 0.25 })) { this.horn([[294, 0, .2], [392, .22, .2], [494, .44, .6]]); return; } this.burst('bandpass', 700, 2.4, 0.9, 0.6); this.burst('bandpass', 1500, 1.8, 0.45, 0.9, 0.1); this.horn([[294, 0, .2], [392, .22, .2], [494, .44, .6]]); }
   fanfare() { this.horn([[196, 0, .22], [262, .24, .22], [330, .48, .22], [392, .72, .55], [330, 1.32, .18], [392, 1.52, 1.1]]); }
   beep() { this.horn([[262, 0, .32]]); }
   update(speed, excite, map) {
     if (!this.ctx) return; const t = this.ctx.currentTime;
     this.rumble.g.gain.setTargetAtTime(Math.min(1, speed / 26) * 0.5, t, 0.1);
-    this.crowd.g.gain.setTargetAtTime(0.05 + excite * 0.32, t, 0.3);
-    this.crowd2.g.gain.setTargetAtTime(0.015 + excite * 0.16, t, 0.3);
+    const rec = this.crowdS ? 0.5 : 1; // foule enregistrée : la synthèse ne fait plus qu'épaissir
+    this.crowd.g.gain.setTargetAtTime((0.05 + excite * 0.32) * rec, t, 0.3);
+    this.crowd2.g.gain.setTargetAtTime((0.015 + excite * 0.16) * rec, t, 0.3);
+    this.crowdS?.g.gain.setTargetAtTime(0.14 + excite * 0.42, t, 0.4);
+    if (this.gallopS) { const k = clamp((speed - 3) / 9, 0, 1), v = Math.min(1, speed / 24); this.gallopS.g.gain.setTargetAtTime(k * (0.3 + 0.4 * v), t, 0.15); this.gallopS.s.playbackRate.setTargetAtTime(0.8 + 0.35 * v, t, 0.3); }
     this.rain.g.gain.setTargetAtTime(map.rain ? 0.12 : 0, t, 0.5);
     this.fire.g.gain.setTargetAtTime(map.torches ? 0.05 : 0, t, 0.5);
   }
@@ -3331,7 +3372,7 @@ class Chariot {
     for (const h of this.horses) steps += h.update(dt, v, t);
     if (this.ghost || this.game.replay) return;
     this.stepT -= dt;
-    if (steps && this.audible && this.stepT <= 0) { this.game.sound.hoof(Math.min(1, v / 20) * (this.audible === 2 ? 1 : 0.35)); this.stepT = 0.045; }
+    if (steps && this.audible && this.stepT <= 0) { this.game.sound.hoof(Math.min(1, v / 20) * (this.audible === 2 ? 1 : 0.35), this.audible === 2); this.stepT = 0.045; }
     this.markAcc += v * dt;
     if (this.markAcc > 0.6 && !this.game.map.city) {
       this.markAcc = 0; const rx = -Math.cos(this.h), rz = Math.sin(this.h);
@@ -5726,6 +5767,7 @@ class Game {
     c.cam = cam; return c;
   }
   demo() {
+    this.sound.music(true);
     this.startRace({ mode: 'demo', laps: 3, diff: 2, map: this.mapKey, racers: TEAMS.map((t, i) => ({ team: i, type: Math.random() < 0.5 ? 'quadriga' : 'biga', name: AI_NAMES[i], ctrl: 'ai' })) });
   }
   // ---------- Course ----------
@@ -5764,7 +5806,7 @@ class Game {
     if (this.mode !== 'demo') {
       ui.hideMenu(); $('podium').classList.add('hide');
       $('touch').classList.toggle('hide', !(matchMedia('(pointer:coarse)').matches && n === 1));
-      this.sound.init();
+      this.sound.init(); this.sound.music(false); this.sound.ebroue(0.6); this.sound.ebroue(2.4);
     }
   }
   // ---------- Atelier : vitrine d'un seul char, caméra orbitale ----------
@@ -6384,7 +6426,7 @@ MODELS.background(settings.quality !== 'low');
 $('onTeam').innerHTML = ui.teamOpts(settings.team); $('onType').value = settings.type; $('nick').value = settings.nick || PROF.d.pseudo || '';
 ui.profBar(); PROF.sync();
 $('selMap').innerHTML = mapOpts(settings.map); $('onMap').innerHTML = mapOpts(settings.map);
-$('selQuality').value = settings.quality; $('vol').value = settings.vol; ui.keyTable();
+$('selQuality').value = settings.quality; $('vol').value = settings.vol; $('musVol').value = settings.mus; ui.keyTable();
 
 document.addEventListener('click', e => {
   game.sound.init();
@@ -6418,6 +6460,7 @@ $('chatSend').onclick = sendChat; $('chatIn').addEventListener('keydown', e => {
 $('btnCopy').onclick = async () => { try { await navigator.clipboard.writeText($('lobbyCode').textContent); $('btnCopy').textContent = 'Copié'; } catch (e) { $('btnCopy').textContent = 'Copie refusée'; } setTimeout(() => $('btnCopy').textContent = 'Copier', 1500); };
 $('selQuality').onchange = () => { settings.quality = $('selQuality').value; saveSettings(); game.applyQuality(); MODELS.background(settings.quality !== 'low'); for (const r of game.racers) r.lodT = 0; if (game.views.length === 1) game.composer = game.makeComposer(game.views[0].cam); };
 $('vol').oninput = () => { settings.vol = +$('vol').value; game.sound.setVol(settings.vol); saveSettings(); };
+$('musVol').oninput = () => { settings.mus = +$('musVol').value; game.sound.setMus(settings.mus); saveSettings(); };
 $('btnResetKeys').onclick = () => { settings.binds = JSON.parse(JSON.stringify(DEFAULT_BINDS)); saveSettings(); ui.keyTable(); };
 $('keyTable').addEventListener('click', e => {
   const b = e.target.closest('[data-bind]'); if (!b) return;
