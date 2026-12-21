@@ -62,6 +62,16 @@ table.keys button{padding:4px 8px;min-height:34px;font-size:13px;font-family:"Al
 #cd{position:fixed;left:0;right:0;top:30%;text-align:center;font-family:Cinzel;font-weight:900;font-size:clamp(60px,14vw,170px);color:#ffe2a0;text-shadow:0 6px 0 #5a1a0c,0 0 40px rgba(0,0,0,.6);pointer-events:none}
 #mappa{position:fixed;left:50%;top:-140px;width:120px;height:110px;margin-left:-60px;background:linear-gradient(135deg,#fffaf0,#e9e0cf);border:3px solid #c9a227;border-radius:4px 4px 30px 10px;pointer-events:none;opacity:0}
 #mappa.fall{animation:fall 1.4s ease-in forwards}
+#parade{position:fixed;left:4vw;bottom:9vh;max-width:min(560px,88vw);padding:12px 22px 14px;background:linear-gradient(90deg,rgba(40,18,9,.92),rgba(40,18,9,.6));border-left:5px solid var(--gold);border-radius:4px;color:#fff2d2;font-family:Cinzel,Georgia,serif;text-shadow:0 2px 3px rgba(0,0,0,.7);pointer-events:none;z-index:6}
+#parade.pin{animation:pin .45s ease-out}
+@keyframes pin{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}
+#parade .pk{font-size:13px;letter-spacing:.18em;color:var(--gold);text-transform:uppercase}
+#parade .pn{font-size:clamp(26px,4.6vw,44px);font-weight:900;line-height:1.1}
+#parade .pf{font-family:"Alegreya Sans",sans-serif;font-size:16px;margin-top:4px;color:#f3e2bd}
+#parade .pf i{display:inline-block;width:12px;height:12px;border:1px solid #f3e2bd;border-radius:2px;margin-right:7px;vertical-align:-1px}
+#parade .px{font-family:"Alegreya Sans",sans-serif;font-size:14px;margin-top:3px;color:#e7c98a;font-style:italic}
+#paradeSkip{position:fixed;right:3vw;bottom:5vh;z-index:7;font-size:14px;min-height:40px;padding:6px 16px}
+#huds.off{display:none}
 @keyframes fall{0%{top:-140px;opacity:1;transform:rotate(-10deg)}60%{transform:rotate(25deg)}100%{top:110vh;opacity:1;transform:rotate(-40deg)}}
 .overlay{position:fixed;inset:0;display:grid;place-items:center;background:rgba(15,6,2,.6);padding:16px}
 #podium .panel{width:min(580px,100%)}
@@ -183,6 +193,7 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
 <div id="huds"></div>
 <div id="cd"></div>
 <div id="mappa"></div>
+<div id="parade" class="hide"></div><button id="paradeSkip" class="alt hide">Passer ▸</button>
 
 <div id="menu">
   <div class="panel wide" id="pMain">
@@ -334,6 +345,7 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
       <label class="f">Qualité graphique<select id="selQuality"><option value="low">Basse (rapide)</option><option value="mid">Moyenne</option><option value="high">Haute (occlusion, halo)</option><option value="ultra">Ultra (ombres fines, MSAA)</option></select></label>
       <label class="f">Volume<input type="range" id="vol" min="0" max="1" step="0.05" style="min-height:44px"></label>
       <label class="f">Musique du menu<input type="range" id="musVol" min="0" max="1" step="0.05" style="min-height:44px"></label>
+      <label class="chk"><input type="checkbox" id="setParade"> Présentation des auriges avant la course</label>
       <p class="note">Sons et musique : <a href="https://vidassets.io" target="_blank" rel="noopener" style="color:inherit">VidAssets</a> (Music/SFX by VidAssets — https://vidassets.io).</p>
       <div>
         <table class="keys" id="keyTable"></table>
@@ -3269,6 +3281,7 @@ class Chariot {
   crash(why) {
     if (this.crashed) return;
     this.crashed = true; this.health = 0; this.crashAt = this.game.time;
+    this.game.cheer(this.x, this.z, 1.1, 35);
     this.game.onCrash(this, why);
     this.breakApart();
   }
@@ -3855,12 +3868,91 @@ class Rain {
 // =====================================================================
 //  Arène : piste, spina, metae, gradins, foule, velum, carceres, décor
 // =====================================================================
-const CROWD_U = { uT: { value: 0 }, uE: { value: 0.3 } };
-const bobShader = m => { m.onBeforeCompile = sh => {
-  sh.uniforms.uT = CROWD_U.uT; sh.uniforms.uE = CROWD_U.uE;
-  sh.vertexShader = 'uniform float uT; uniform float uE;\n' + sh.vertexShader.replace('#include <begin_vertex>',
-    '#include <begin_vertex>\nfloat ph = float(gl_InstanceID) * 1.731;\ntransformed.y += max(0., sin(uT * (4.0 + mod(ph, 3.0)) + ph)) * uE * 0.5;');
-}; return m; };
+// ---------- Foule : silhouettes humaines instanciées, animées dans le shader ----------
+// Assis par défaut. Ils se lèvent, lèvent les bras et tournent la tête vers les chars qui passent
+// (uR : chars proches de la caméra) et vers les exploits (uH : points chauds qui s'éteignent).
+const CROWD_U = { uT: { value: 0 }, uE: { value: 0.3 }, uR: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) }, uH: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, 0, 0, 30)) } };
+const CROWD_SKIN = [0xe6b993, 0xc99470, 0xa06c48, 0x74482c, 0xd9a882], CROWD_HAIR = [0x1c140e, 0x2e1e12, 0x4a3220, 0x8a8478, 0x111111];
+const glv3 = h => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
+const CROWD_GLSL = `attribute float aPart; attribute float aStand;
+uniform float uT; uniform float uE; uniform vec4 uR[8]; uniform vec4 uH[4];
+float cH(float k) { return fract(sin(float(gl_InstanceID) * 12.9898 + k * 78.233) * 43758.5453); }
+mat3 cRX(float a) { float c = cos(a), s = sin(a); return mat3(1., 0., 0., 0., c, s, 0., -s, c); }
+mat3 cRY(float a) { float c = cos(a), s = sin(a); return mat3(c, 0., -s, 0., 1., 0., s, 0., c); }
+mat3 cRZ(float a) { float c = cos(a), s = sin(a); return mat3(c, s, 0., -s, c, 0., 0., 0., 1.); }
+struct CS { float s; float u; float yaw; float w; float lift; };
+CS crowdState() {
+  CS o; vec3 ip = vec3(instanceMatrix[3]);
+  float exc = uE, best = 1e9; vec2 tgt = ip.xz;
+  for (int i = 0; i < 8; i++) { vec2 d = uR[i].xy - ip.xz; float dd = dot(d, d); exc += uR[i].z * exp(-dd / 420.); if (uR[i].w > 0.5 && dd < best) { best = dd; tgt = uR[i].xy; } }
+  for (int i = 0; i < 4; i++) { vec2 d = uH[i].xy - ip.xz; exc += uH[i].z * exp(-dot(d, d) / (uH[i].w * uH[i].w)); }
+  float th = 0.55 + 0.6 * cH(1.), t2 = th + 0.2 + 0.3 * cH(2.);
+  o.s = max(aStand, smoothstep(th, th + 0.3, exc));
+  o.u = smoothstep(t2, t2 + 0.3, exc);
+  o.w = sin(uT * (5. + 3. * cH(3.)) + cH(4.) * 6.283);
+  o.lift = 0.43 * o.s + max(0., sin(uT * (4. + 2. * cH(5.)) + cH(6.) * 6.283)) * o.u * 0.08;
+  vec3 lt = transpose(mat3(instanceMatrix)) * vec3(tgt.x - ip.x, 0., tgt.y - ip.z);
+  o.yaw = clamp(atan(lt.x, lt.z + 1e-4), -1.2, 1.2) * smoothstep(3600., 300., best) + 0.18 * sin(uT * 0.6 + cH(7.) * 6.283);
+  return o;
+}
+vec2 crowdArm(CS o, float sd) {
+  float uu = o.u * (sd > 0. ? 1. : step(0.35, cH(8.)));
+  return vec2(mix(mix(0.42, 0.12, o.s), 2.75 + 0.25 * o.w, uu), sd * (0.06 - uu * (0.38 + 0.18 * o.w)));
+}
+vec3 crowdP(vec3 p, CS o) {
+  if (aPart < 0.5) return p + vec3(0., o.lift, 0.);
+  if (aPart < 2.5) { vec3 n = vec3(0., 1.05, 0.); return n + vec3(0., o.lift, 0.) + cRY(o.yaw) * (p - n); }
+  if (aPart < 4.5) { float sd = aPart < 3.5 ? -1. : 1.; vec2 ab = crowdArm(o, sd); vec3 sh = vec3(sd * 0.215, 0.95, 0.); return sh + vec3(0., o.lift, 0.) + cRZ(ab.y) * cRX(-ab.x) * (p - sh); }
+  vec3 hip = vec3(0., 0.45, 0.), hip2 = hip + vec3(0., o.lift, 0.); mat3 R = cRX(o.s * 1.5708);
+  if (aPart < 5.5) return hip2 + R * (p - hip);
+  return hip2 + R * vec3(0., 0., 0.42) + (p - vec3(0., 0.45, 0.42));
+}
+vec3 crowdN(vec3 n, CS o) {
+  if (aPart < 0.5 || aPart > 5.5) return n;
+  if (aPart < 2.5) return cRY(o.yaw) * n;
+  if (aPart < 4.5) { vec2 ab = crowdArm(o, aPart < 3.5 ? -1. : 1.); return cRZ(ab.y) * cRX(-ab.x) * n; }
+  return cRX(o.s * 1.5708) * n;
+}
+const vec3 cSkin[5] = vec3[5](${CROWD_SKIN.map(glv3).join(',')});
+const vec3 cHair[5] = vec3[5](${CROWD_HAIR.map(glv3).join(',')});
+`;
+const crowdShader = (m, depth) => { m.onBeforeCompile = sh => {
+  Object.assign(sh.uniforms, CROWD_U);
+  let v = CROWD_GLSL + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ CS cs = crowdState(); transformed = crowdP(transformed, cs); }');
+  if (!depth) v = v.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n{ CS csn = crowdState(); objectNormal = crowdN(objectNormal, csn); }')
+    .replace('#include <color_vertex>', '#include <color_vertex>\nif (aPart > 1.5 && aPart < 2.5) vColor.rgb = cHair[int(cH(10.) * 4.999)] * (0.8 + 0.4 * cH(11.)); else if (aPart > 0.5 && (aPart < 1.5 || (aPart > 2.5 && aPart < 4.5) || aPart > 5.5)) vColor.rgb = cSkin[int(cH(9.) * 4.999)];');
+  sh.vertexShader = v;
+}; m.customProgramCacheKey = () => 'crowd' + (depth ? 'd' : ''); return m; };
+// une silhouette assise : torse, tête, cheveux, bras, cuisses, jambes (aPart 0 à 6)
+let CROWD_GEO = null;
+function crowdGeo() {
+  if (CROWD_GEO) return CROWD_GEO;
+  const parts = [], add = (g, k) => { g.setAttribute('aPart', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count).fill(k), 1)); parts.push(g); };
+  const torso = new THREE.BoxGeometry(0.36, 0.56, 0.22), tp = torso.attributes.position;
+  for (let i = 0; i < tp.count; i++) tp.setX(i, tp.getX(i) * (tp.getY(i) > 0 ? 1.12 : 0.9));
+  add(torso.translate(0, 0.73, -0.01), 0);
+  add(new THREE.SphereGeometry(0.1, 7, 5).scale(0.92, 1.12, 1).translate(0, 1.15, 0.012), 1);
+  add(new THREE.SphereGeometry(0.108, 7, 3, 0, Math.PI * 2, 0, Math.PI * 0.52).translate(0, 1.165, -0.012), 2);
+  for (const sd of [-1, 1]) add(new THREE.BoxGeometry(0.085, 0.56, 0.085).translate(sd * 0.215, 0.67, 0), sd < 0 ? 3 : 4);
+  add(new THREE.BoxGeometry(0.34, 0.15, 0.46).translate(0, 0.45, 0.2), 5);
+  add(new THREE.BoxGeometry(0.3, 0.45, 0.13).translate(0, 0.225, 0.4), 6);
+  return CROWD_GEO = mergeGeometries(parts);
+}
+// list : [x, y, z, regardX, regardZ, debout(0/1)]
+function makeCrowd(list, cast) {
+  const geo = crowdGeo().clone(), n = list.length;
+  geo.setAttribute('aStand', new THREE.InstancedBufferAttribute(new Float32Array(list.map(e => e[5] || 0)), 1));
+  const m = new THREE.InstancedMesh(geo, crowdShader(new THREE.MeshLambertMaterial()), n);
+  if (cast) { m.castShadow = true; m.customDepthMaterial = crowdShader(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), true); }
+  // tuniques et toges : surtout du blanc cassé, et les couleurs des quatre factions
+  const pal = [0xf2ead8, 0xe8dcc0, 0xf6f0e4, 0xdcd0b4, 0xb3261e, 0xb3261e, 0x1f4fa8, 0x1f4fa8, 0x2f7d32, 0x2f7d32, 0xd4a017, 0x9a6a3a, 0x7b4b8f, 0xc96f3b, 0x6b5a48];
+  const d = new THREE.Object3D(), col = new THREE.Color();
+  list.forEach(([x, y, z, fx, fz], i) => {
+    d.position.set(x, y, z); d.rotation.set(0, Math.atan2(fx - x, fz - z), 0); d.scale.setScalar(Math.random() < 0.06 ? rnd(0.7, 0.8) : rnd(0.92, 1.08)); d.updateMatrix();
+    m.setMatrixAt(i, d.matrix); m.setColorAt(i, col.setHex(pal[(Math.random() * pal.length) | 0]).multiplyScalar(rnd(0.85, 1.05)));
+  });
+  m.frustumCulled = false; return m;
+}
 class Track {
   constructor(scene, m) {
     this.m = m; this.scene = scene; const g = this.g = new THREE.Group(); scene.add(g);
@@ -3959,6 +4051,7 @@ class Track {
       this.stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85 }));
       this.stars.frustumCulled = false; g.add(this.stars);
     }
+    this.box = new Pulvinar(g, { x: -L + S_LINE + 17, z: RO - 0.12, rot: 0, yL: 2.8, zF: 1.62, yF: 6.0, D: 7.2, W: 14, colH: 4.2, pediment: true });
     this.buildCrowd();
     this.lapShown = 0;
   }
@@ -4004,33 +4097,23 @@ class Track {
     const dn = new THREE.Mesh(geo, MAT.sand); dn.receiveShadow = true; this.g.add(dn);
   }
   buildCrowd() {
-    const body = new THREE.BoxGeometry(0.44, 0.6, 0.3).translate(0, 0.3, 0), head = new THREE.SphereGeometry(0.12, 8, 6).translate(0, 0.74, 0);
     const list = [];
     for (let k = 0; k < this.m.tiers; k++) {
       const r = RO + 1.5 + k * 2 + 1.0, y = 2.8 + (k + 1) * 1.0, P = ringLen(r);
       for (let dd = 0; dd < P; dd += 0.95) {
         const [x, z] = ringPoint(dd + rnd(-0.2, 0.2), r);
         if (x < START_X + 2 && x > START_X - 9 && z > 0) continue;
+        if (this.box?.covers(x, z)) continue;
         if (Math.random() < 0.08) continue;
-        list.push([x, y, z]);
+        list.push([x, y, z, clamp(x, -L, L), 0, 0]);
       }
     }
     list.sort(() => Math.random() - 0.5);
-    const pal = [0xf2ead8, 0xe8dcc0, 0xb3261e, 0x1f4fa8, 0x2f7d32, 0xd4a017, 0x9a6a3a, 0xf6f0e4, 0x7b4b8f, 0xc96f3b];
-    const skins = [0xe0b08a, 0xc08560, 0x9a6440, 0x6e4428, 0xd8a47c];
-    const bm = this.crowd = new THREE.InstancedMesh(body, bobShader(new THREE.MeshLambertMaterial()), list.length);
-    const hm = this.heads = new THREE.InstancedMesh(head, bobShader(new THREE.MeshLambertMaterial()), list.length);
-    const d = new THREE.Object3D(), col = new THREE.Color();
-    list.forEach(([x, y, z], i) => {
-      d.position.set(x, y, z); d.rotation.y = Math.atan2(clamp(x, -L, L) - x, -z); d.scale.setScalar(rnd(0.9, 1.1)); d.updateMatrix();
-      bm.setMatrixAt(i, d.matrix); hm.setMatrixAt(i, d.matrix);
-      bm.setColorAt(i, col.setHex(pal[(Math.random() * pal.length) | 0])); hm.setColorAt(i, col.setHex(skins[(Math.random() * skins.length) | 0]));
-    });
-    bm.frustumCulled = hm.frustumCulled = false; this.g.add(bm, hm); this.crowdMax = list.length;
+    this.crowd = makeCrowd(list, false); this.g.add(this.crowd); this.crowdMax = list.length;
   }
-  setQuality(q) { this.crowd.count = this.heads.count = Math.floor(this.crowdMax * ({ low: 0.35, mid: 0.7, high: 1, ultra: 1 }[q] ?? 1)); }
+  setQuality(q) { this.crowd.count = Math.floor(this.crowdMax * ({ low: 0.35, mid: 0.7, high: 1, ultra: 1 }[q] ?? 1)); }
   setLaps(leaderLaps, total) { this.lapShown = clamp(total >= 7 ? leaderLaps : Math.round(leaderLaps * 7 / total), 0, 7); }
-  reset() { this.gateOpen = false; this.gateT = 0; this.lapShown = 0; }
+  reset() { this.gateOpen = false; this.gateT = 0; this.lapShown = 0; this.box.reset(); }
   update(dt, t) {
     if (this.gateOpen) this.gateT = Math.min(1, this.gateT + dt * 1.3);
     this.gates.position.y = -this.gateT * 2.6; this.gates.visible = this.gateT < 1;
@@ -4043,6 +4126,293 @@ class Track {
   dispose() {
     this.scene.remove(this.g);
     this.g.traverse(o => { if (o.geometry && !Object.values(GEO).includes(o.geometry)) o.geometry.dispose(); if (o.isSprite) o.material.dispose(); if (o.isInstancedMesh && o.material?.onBeforeCompile && o.material !== MAT.marble) {} });
+  }
+}
+
+// =====================================================================
+//  Loge impériale (pulvinar) : l'empereur, sa cour, les prétoriens et les musiciens
+// =====================================================================
+const BOXM = {};
+function boxMats() {
+  if (BOXM.skin) return BOXM;
+  const S = (color, roughness = 0.8, metalness = 0, x = {}) => std({ color, roughness, metalness, ...x });
+  Object.assign(BOXM, {
+    skin: S(0xc99470, 0.62), skin2: S(0x9c6a48, 0.62), hair: S(0x24180f, 0.85), grey: S(0x9a948a, 0.85), eye: S(0x15100c, 0.3),
+    purple: S(0x5b1650, 0.7), toga: S(0xefe6d2, 0.88), stola: S(0x2c5788, 0.8), veil: S(0xf4eee2, 0.9, 0, { side: THREE.DoubleSide }),
+    red: S(0x9c2116, 0.8), redD: S(0x8e1d14, 0.7, 0, { side: THREE.DoubleSide }), steel: S(0x8a8e94, 0.38, 0.85), strap: S(0x5a3a22, 0.8),
+    brass: S(0xd0a54c, 0.3, 0.95), drape: S(0x4e1046, 0.75, 0, { side: THREE.DoubleSide }), white: S(0xf3efe6, 0.9, 0, { side: THREE.DoubleSide }),
+  });
+  BOXM.gold = MAT.gold; BOXM.marble = MAT.marble; BOXM.bronze = MAT.bronze; BOXM.wood = MAT.woodDark;
+  return BOXM;
+}
+const V2 = a => a.map(([x, y]) => new THREE.Vector2(x, y));
+// prisme triangulaire (fronton) : largeur w, hauteur h, profondeur d, base en y = 0
+const prismGeo = (w, h, d) => new THREE.CylinderGeometry(1, 1, d, 3).rotateX(-Math.PI / 2).scale(w / Math.sqrt(3), h / 1.5, 1).translate(0, h / 3, 0);
+// tenture qui pend en feston
+function drapeGeo(w, h, sag) {
+  const g = new THREE.PlaneGeometry(w, h, 12, 6), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), u = x / w * 2, k = (h / 2 - y) / h; p.setY(i, y - k * (1 - u * u) * sag); p.setZ(i, Math.sin(x * 11) * 0.035 * k + k * 0.06); }
+  g.computeVertexNormals(); return g;
+}
+let INSC_TEX = null, SPQR_TEX = null;
+const inscTex = () => INSC_TEX ||= canvasTex(1024, 128, (c, w, h) => {
+  const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#efe7d6'); gr.addColorStop(1, '#d9ceb6'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
+  c.strokeStyle = '#b8902f'; c.lineWidth = 8; c.strokeRect(6, 6, w - 12, h - 12);
+  c.fillStyle = '#5b1a12'; c.font = 'bold 54px Cinzel, Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillText('IMP · CAESAR · DIVI · F · AVGVSTVS', w / 2, h / 2 + 3);
+});
+const spqrTex = () => SPQR_TEX ||= canvasTex(256, 320, (c, w, h) => {
+  c.fillStyle = '#8e1d14'; c.fillRect(0, 0, w, h); c.strokeStyle = '#e2b64a'; c.lineWidth = 12; c.strokeRect(14, 14, w - 28, h - 28);
+  c.fillStyle = '#f0c75a'; c.font = 'bold 76px Cinzel, Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('SPQR', w / 2, h / 2);
+  c.beginPath(); c.arc(w / 2, h / 2, 96, Math.PI * 0.15, Math.PI * 0.85); c.lineWidth = 6; c.stroke();
+});
+// Personnage de la loge, en groupes articulés (épaule → coude), tourné vers +z
+function makePerson(o) {
+  const M = boxMats(), g = new THREE.Group(), robe = o.robe || M.toga, skin = o.skin || M.skin, guard = o.role === 'guard';
+  const add = (geo, mat, par) => { const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; par.add(m); return m; };
+  const body = new THREE.Group(); body.position.y = o.seated ? 0.5 : 0.98; g.add(body);
+  add(new THREE.LatheGeometry(V2([[0, 0], [0.17, 0.01], [0.185, 0.14], [0.2, 0.32], [0.225, 0.47], [0.15, 0.56], [0.06, 0.585]]), 14).scale(1, 1, 0.66), guard ? M.steel : robe, body);
+  add(new THREE.CylinderGeometry(0.048, 0.055, 0.12, 10).translate(0, 0.62, 0.005), skin, body);
+  const head = new THREE.Group(); head.position.set(0, 0.74, 0.01); body.add(head);
+  add(new THREE.SphereGeometry(0.1, 16, 12).scale(0.88, 1.14, 0.98), skin, head);
+  add(new THREE.ConeGeometry(0.02, 0.05, 6).rotateX(Math.PI / 2).translate(0, -0.012, 0.106), skin, head);
+  for (const sd of [-1, 1]) add(new THREE.SphereGeometry(0.012, 6, 4).translate(sd * 0.034, 0.024, 0.086), M.eye, head);
+  if (!guard && o.role !== 'empress') add(new THREE.SphereGeometry(0.106, 14, 7, 0, Math.PI * 2, 0, Math.PI * 0.5).scale(0.92, 1.12, 1.02).translate(0, 0.014, -0.01), o.hair || M.hair, head);
+  // rôle : couronne de laurier, voile, casque à crête, bandes pourpres des sénateurs
+  if (o.role === 'emperor') {
+    add(new THREE.TorusGeometry(0.098, 0.012, 5, 20).rotateX(Math.PI / 2).translate(0, 0.045, -0.006), M.gold, head);
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; add(new THREE.SphereGeometry(0.022, 5, 3).scale(1, 0.45, 0.6).rotateY(-a).translate(Math.sin(a) * 0.1, 0.055, Math.cos(a) * 0.1 - 0.006), M.gold, head); }
+    add(new THREE.BoxGeometry(0.06, 0.5, 0.02).rotateZ(0.6).translate(0.02, 0.3, 0.135), M.gold, body);
+  }
+  if (o.role === 'empress') {
+    add(new THREE.SphereGeometry(0.122, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.62).scale(1, 1.1, 1.05).translate(0, 0.0, -0.012), M.veil, head);
+    add(drapeGeo(0.3, 0.5, 0.02).translate(0, -0.25, 0).rotateY(Math.PI).translate(0, 0.0, -0.11), M.veil, head);
+    add(new THREE.TorusGeometry(0.07, 0.008, 4, 16).rotateX(Math.PI / 2.4).translate(0, 0.58, 0.03), M.gold, body);
+  }
+  if (o.role === 'senator') for (const sd of [-1, 1]) add(new THREE.BoxGeometry(0.035, 0.42, 0.01).translate(sd * 0.06, 0.32, 0.142), M.purple, body);
+  if (guard) {
+    add(new THREE.SphereGeometry(0.118, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55).translate(0, 0.012, -0.008), M.steel, head);
+    add(new THREE.TorusGeometry(0.118, 0.014, 5, 20).rotateX(Math.PI / 2).translate(0, -0.01, -0.012), M.brass, head);
+    add(new THREE.BoxGeometry(0.035, 0.1, 0.26).translate(0, 0.16, -0.01), M.red, head);
+    for (const sd of [-1, 1]) add(new THREE.BoxGeometry(0.012, 0.09, 0.07).translate(sd * 0.1, -0.05, 0.02), M.steel, head);
+    for (let k = 0; k < 3; k++) add(new THREE.TorusGeometry(0.205 - k * 0.006, 0.012, 4, 18).rotateX(Math.PI / 2).scale(1, 1, 0.66).translate(0, 0.1 + k * 0.1, 0), M.brass, body);
+    add(drapeGeo(0.5, 0.95, 0.03).translate(0, -0.47, 0).rotateY(Math.PI).translate(0, 0.55, -0.13), M.redD, body);
+  }
+  // bras
+  const arms = [];
+  for (const sd of [-1, 1]) {
+    const sh = new THREE.Group(); sh.position.set(sd * 0.235, 0.5, 0); sh.rotation.z = sd * 0.1; body.add(sh);
+    add(new THREE.CapsuleGeometry(0.052, 0.2, 3, 8).translate(0, -0.13, 0), o.sleeve || (guard ? M.red : o.role === 'emperor' ? robe : skin), sh);
+    const el = new THREE.Group(); el.position.y = -0.27; sh.add(el);
+    add(new THREE.CapsuleGeometry(0.045, 0.2, 3, 8).translate(0, -0.12, 0), skin, el);
+    const hand = add(new THREE.SphereGeometry(0.05, 8, 6).scale(0.8, 1.1, 0.65).translate(0, -0.27, 0.01), skin, el);
+    arms.push({ sh, el, hand });
+  }
+  // jambes : assis (toge sur les genoux) ou debout (tunique au genou)
+  const legs = (seated) => {
+    const lg = new THREE.Group(); body.add(lg);
+    if (seated) {
+      add(new THREE.BoxGeometry(0.42, 0.15, 0.5).translate(0, 0, 0.22), robe, lg);
+      add(new THREE.BoxGeometry(0.4, 0.34, 0.05).translate(0, -0.2, 0.47), robe, lg);
+      for (const sd of [-1, 1]) { add(new THREE.CylinderGeometry(0.045, 0.04, 0.44, 8).translate(sd * 0.1, -0.27, 0.45), skin, lg); add(new THREE.BoxGeometry(0.08, 0.05, 0.2).translate(sd * 0.1, -0.475, 0.5), M.strap, lg); }
+    } else {
+      add(new THREE.LatheGeometry(V2([[0.06, 0.02], [0.2, 0], [0.225, -0.22], [0.245, -0.45], [0.05, -0.46]]), 14).scale(1, 1, 0.7), guard ? M.red : robe, lg);
+      if (guard) for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; add(new THREE.BoxGeometry(0.06, 0.2, 0.012).rotateY(-a).translate(Math.sin(a) * 0.205, -0.1, Math.cos(a) * 0.145), M.strap, lg); }
+      for (const sd of [-1, 1]) { add(new THREE.CylinderGeometry(0.055, 0.045, 0.56, 8).translate(sd * 0.095, -0.7, 0), skin, lg); add(new THREE.BoxGeometry(0.09, 0.06, 0.22).translate(sd * 0.095, -0.95, 0.04), M.strap, lg); }
+    }
+    return lg;
+  };
+  const P = { g, body, head, arms, legsSit: o.seated || o.both ? legs(true) : null, legsStand: !o.seated || o.both ? legs(false) : null };
+  if (o.both) P.legsStand.visible = false;
+  return P;
+}
+// fusionne les maillages immobiles par matériau (peu d'appels de dessin) ; les groupes userData.dyn restent animés
+function bakeStatic(root) {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert(), byMat = new Map(), dead = [], m4 = new THREE.Matrix4();
+  root.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || !o.geometry.index) return;
+    for (let q = o; q && q !== root; q = q.parent) if (q.userData.dyn) return;
+    const geo = o.geometry.clone().applyMatrix4(m4.multiplyMatrices(inv, o.matrixWorld));
+    if (!byMat.has(o.material)) byMat.set(o.material, []); byMat.get(o.material).push(geo); dead.push(o);
+  });
+  for (const o of dead) { o.parent.remove(o); o.geometry.dispose(); }
+  for (const [mat, list] of byMat) { const m = new THREE.Mesh(mergeGeometries(list), mat); m.castShadow = m.receiveShadow = true; root.add(m); list.forEach(gm => gm.dispose()); }
+}
+class Pulvinar {
+  // P : x, z, rot (le +z local pointe vers l'extérieur de la piste), yL (corniche des musiciens), zF, yF (plancher), D, W, colH, pediment
+  constructor(parent, P) {
+    const M = boxMats(); this.P = P;
+    const root = this.g = new THREE.Group(); parent.add(root);
+    const add = (geo, mat, x = 0, y = 0, z = 0, par = root) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; par.add(m); return m; };
+    const { W, D, yL, zF, yF, colH } = P, hw = W / 2, fy = yF + 0.22;
+    // soubassement : corniche basse (musiciens, gardes, enseignes) puis le massif de la loge
+    add(new THREE.BoxGeometry(W + 1.4, yL, zF + 0.12), M.marble, 0, yL / 2, zF / 2 - 0.06);
+    add(new THREE.BoxGeometry(W + 1.6, 0.12, zF + 0.3), M.marble, 0, yL + 0.06, zF / 2 - 0.05);
+    add(new THREE.BoxGeometry(W, yF, D - zF), M.marble, 0, yF / 2, (zF + D) / 2);
+    add(new THREE.BoxGeometry(W + 0.5, 0.22, D - zF + 0.35), M.marble, 0, yF + 0.11, (zF + D) / 2 - 0.1);
+    add(new THREE.BoxGeometry(W + 0.52, 0.05, 0.05), M.gold, 0, yF + 0.2, zF - 0.29);
+    add(new THREE.BoxGeometry(W + 1.62, 0.05, 0.05), M.gold, 0, yL + 0.1, -0.21);
+    const insc = add(new THREE.PlaneGeometry(W * 0.6, (yF - yL) * 0.28), new THREE.MeshStandardMaterial({ map: inscTex(), roughness: 0.5, metalness: 0.15 }), 0, yL + (yF - yL) * 0.42, zF - 0.012); insc.rotation.y = Math.PI;
+    for (const sd of [-1, 1]) { const dr = add(drapeGeo(W * 0.3, 1.1, 0.35), M.drape, sd * W * 0.31, yF - 0.5, zF - 0.06); dr.rotation.y = Math.PI; add(new THREE.BoxGeometry(W * 0.3, 0.05, 0.03), M.gold, sd * W * 0.31, yF - 0.03, zF - 0.09); }
+    // balustrade
+    for (let x = -hw + 0.3; x <= hw - 0.29; x += 0.34) add(new THREE.CylinderGeometry(0.045, 0.065, 0.66, 7), M.marble, x, fy + 0.33, zF + 0.16);
+    add(new THREE.BoxGeometry(W, 0.1, 0.24), M.marble, 0, fy + 0.71, zF + 0.16); add(new THREE.BoxGeometry(W + 0.02, 0.03, 0.26), M.gold, 0, fy + 0.775, zF + 0.16);
+    // colonnes, entablement, fronton
+    const cxs = [-hw + 0.45, -hw / 3, hw / 3, hw - 0.45];
+    for (const z of [zF + 0.55, D - 0.5]) for (const x of cxs) {
+      add(new THREE.BoxGeometry(0.58, 0.2, 0.58), M.marble, x, fy + 0.1, z);
+      add(new THREE.CylinderGeometry(0.19, 0.23, colH - 0.45, 14), M.marble, x, fy + 0.2 + (colH - 0.45) / 2, z);
+      add(new THREE.BoxGeometry(0.56, 0.25, 0.56), M.gold, x, fy + colH - 0.125, z);
+    }
+    const yT = fy + colH;
+    add(new THREE.BoxGeometry(W + 0.6, 0.5, D - zF + 0.5), M.marble, 0, yT + 0.25, (zF + D) / 2);
+    add(new THREE.BoxGeometry(W + 0.62, 0.12, 0.04), M.gold, 0, yT + 0.25, zF - 0.27);
+    if (P.pediment) {
+      add(prismGeo(W + 0.6, 1.5, 0.5), M.marble, 0, yT + 0.5, zF + 0.0);
+      add(new THREE.SphereGeometry(0.26, 10, 8).scale(1, 0.8, 1.3), M.gold, 0, yT + 2.15, zF);
+      for (const sd of [-1, 1]) { add(new THREE.BoxGeometry(0.9, 0.06, 0.32).rotateZ(sd * 0.45), M.gold, sd * 0.45, yT + 2.35, zF); add(new THREE.ConeGeometry(0.2, 0.6, 8), M.gold, sd * (hw + 0.1), yT + 0.8, zF); }
+    } else for (const sd of [-1, 1]) add(new THREE.ConeGeometry(0.18, 0.5, 8), M.gold, sd * (hw + 0.1), yT + 0.75, zF);
+    add(new THREE.BoxGeometry(W - 0.2, colH, 0.25), M.marble, 0, fy + colH / 2, D - 0.2);
+    const hang = add(drapeGeo(W * 0.42, colH * 0.8, 0.1), M.drape, 0, fy + colH * 0.5, D - 0.34); hang.rotation.y = Math.PI;
+    for (const sd of [-1, 1]) add(new THREE.BoxGeometry(0.22, 0.9, D - zF - 0.8), M.marble, sd * (hw - 0.11), fy + 0.45, (zF + D) / 2 + 0.2);
+    // trônes et sièges
+    const zc = zF + 2.9;
+    add(new THREE.BoxGeometry(0.78, 0.46, 0.62), M.gold, 0, fy + 0.23, zc + 0.16); add(new THREE.BoxGeometry(0.84, 1.35, 0.12), M.gold, 0, fy + 0.68, zc + 0.5);
+    add(new THREE.BoxGeometry(0.66, 0.1, 0.56), M.purple, 0, fy + 0.51, zc + 0.14);
+    for (const sd of [-1, 1]) add(new THREE.BoxGeometry(0.08, 0.2, 0.56), M.gold, sd * 0.39, fy + 0.62, zc + 0.16);
+    const seats = [[-1.3, zc + 0.15], [-2.7, zc - 0.25], [2.7, zc - 0.25], [-4.1, zc - 0.5], [4.1, zc - 0.5]];
+    for (const [x, z] of seats) { add(new THREE.BoxGeometry(0.62, 0.46, 0.52), x === -1.3 ? M.gold : M.marble, x, fy + 0.23, z + 0.12); add(new THREE.BoxGeometry(0.56, 0.08, 0.48), M.purple, x, fy + 0.5, z + 0.1); }
+    // la cour : l'impératrice et quatre sénateurs
+    const person = (o, x, y, z, ry = Math.PI) => { const pp = makePerson(o); pp.g.position.set(x, y, z); pp.g.rotation.y = ry; root.add(pp.g); return pp; };
+    const sit = (pp, ex = 0) => { for (const [i, a] of pp.arms.entries()) { a.sh.rotation.x = -0.35 - ex * i; a.el.rotation.x = -1.0; } };
+    sit(person({ seated: true, role: 'empress', robe: M.stola }, -1.3, fy, zc + 0.15));
+    [[-2.7, 0], [2.7, 1], [-4.1, 2], [4.1, 3]].forEach(([x, k]) => sit(person({ seated: true, role: 'senator', hair: k % 2 ? M.grey : M.hair, skin: k === 2 ? M.skin2 : M.skin }, x, fy, seats.find(s => s[0] === x)[1]), 0.15));
+    // l'empereur (animé) et la mappa
+    const E = this.emp = person({ seated: true, both: true, role: 'emperor', robe: M.purple }, 0, fy, zc + 0.15); E.g.userData.dyn = true;
+    sit(E); E.arms[0].sh.rotation.x = -0.45;
+    const thumb = this.thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.05, 2, 6), M.skin); thumb.position.set(0, -0.24, 0.035); thumb.visible = false; E.arms[1].el.add(thumb);
+    const mp = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.36, 4, 3), M.white); mp.castShadow = true;
+    this.mappa = { mesh: mp, v: new THREE.Vector3(), fall: false, spin: 0 }; this.resetMappa();
+    // prétoriens : deux dans la loge, deux sur la corniche ; enseignes (vexilla) aux angles
+    const guard = (x, y, z) => { const pp = person({ role: 'guard' }, x, y, z); pp.arms[1].sh.rotation.x = -0.45; pp.arms[1].el.rotation.x = -1.15; pp.arms[0].sh.rotation.x = -0.25;
+      add(new THREE.CylinderGeometry(0.016, 0.018, 2.4, 6), M.wood, 0.3, 1.15, 0.2, pp.g); add(new THREE.ConeGeometry(0.035, 0.22, 6), M.steel, 0.3, 2.45, 0.2, pp.g);
+      const sc = add(new THREE.CylinderGeometry(0.6, 0.6, 1.0, 12, 1, true, -0.62, 1.24).translate(0, 0, -0.6), M.redD, -0.4, 0.98, 0.15, pp.g); sc.rotation.y = -0.6;
+      add(new THREE.SphereGeometry(0.07, 8, 6), M.brass, -0.43, 0.98, 0.19, pp.g); return pp; };
+    guard(-hw + 0.9, fy, D - 1.05); guard(hw - 0.9, fy, D - 1.05);
+    guard(-hw + 0.75, yL + 0.12, zF * 0.55); guard(hw - 0.75, yL + 0.12, zF * 0.55);
+    for (const sd of [-1, 1]) {
+      const x = sd * (hw + 0.35), y = yL + 0.12;
+      add(new THREE.CylinderGeometry(0.03, 0.035, 4.6, 8), M.wood, x, y + 2.3, 0.3);
+      add(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6).rotateZ(Math.PI / 2), M.brass, x, y + 4.05, 0.3);
+      const ban = add(new THREE.PlaneGeometry(0.8, 1.0), new THREE.MeshStandardMaterial({ map: spqrTex(), roughness: 0.8, side: THREE.DoubleSide }), x, y + 3.52, 0.31); ban.rotation.y = Math.PI;
+      add(new THREE.SphereGeometry(0.09, 8, 6).scale(1, 0.9, 1.3), M.gold, x, y + 4.75, 0.3);
+      for (const w of [-1, 1]) add(new THREE.BoxGeometry(0.34, 0.04, 0.12).rotateZ(w * 0.6), M.gold, x + w * 0.16, y + 4.86, 0.3);
+      add(new THREE.TorusGeometry(0.14, 0.02, 5, 16).rotateY(Math.PI / 2), M.gold, x, y + 4.4, 0.3);
+    }
+    // musiciens : cornicines (cor circulaire), tubicines (trompette droite), et l'orgue hydraulique
+    this.mus = [];
+    const muse = (x, kind) => {
+      const pp = person({ robe: M.toga, sleeve: M.skin }, x, yL + 0.12, zF * 0.45);
+      add(drapeGeo(0.5, 0.9, 0.03).translate(0, -0.45, 0).rotateY(Math.PI).translate(0, 0.55, -0.13), M.redD, 0, 0, 0, pp.body);
+      const pv = new THREE.Group(); pv.position.set(0, 0.7, 0.1); pp.body.add(pv); pv.userData.dyn = true;
+      if (kind === 'cornu') {
+        add(new THREE.TorusGeometry(0.34, 0.02, 6, 30, Math.PI * 1.7).rotateY(Math.PI / 2).rotateX(0.4), M.brass, 0, 0.12, 0.3, pv);
+        add(new THREE.ConeGeometry(0.11, 0.24, 14, 1, true).rotateX(-Math.PI / 2 + 0.5), M.brass, 0, 0.42, 0.52, pv);
+        add(new THREE.CylinderGeometry(0.012, 0.012, 0.62, 5).rotateX(Math.PI / 2 - 0.4), M.wood, 0, 0.14, 0.32, pv);
+      } else {
+        add(new THREE.CylinderGeometry(0.012, 0.02, 1.25, 8).rotateX(Math.PI / 2), M.brass, 0, 0, 0.66, pv);
+        add(new THREE.ConeGeometry(0.07, 0.2, 14, 1, true).rotateX(-Math.PI / 2), M.brass, 0, 0, 1.36, pv);
+      }
+      for (const a of pp.arms) a.sh.userData.dyn = true;
+      this.mus.push({ pp, pv, ph: rnd(6.28) });
+    };
+    muse(-1.25, 'cornu'); muse(1.25, 'cornu'); muse(-2.6, 'tuba'); muse(2.6, 'tuba');
+    add(new THREE.CylinderGeometry(0.36, 0.42, 0.85, 8), M.bronze, 0, yL + 0.12 + 0.425, zF * 0.32);
+    add(new THREE.BoxGeometry(0.86, 0.2, 0.4), M.wood, 0, yL + 0.12 + 0.95, zF * 0.32);
+    for (let i = 0; i < 13; i++) { const l = 0.95 - Math.abs(i - 6) * 0.08; add(new THREE.CylinderGeometry(0.022, 0.022, l, 6), M.brass, -0.36 + i * 0.06, yL + 0.12 + 1.05 + l / 2, zF * 0.32 + 0.04); }
+    const org = person({ robe: M.toga, sleeve: M.skin }, 0, yL + 0.12, zF * 0.32 + 0.5); for (const a of org.arms) { a.sh.rotation.x = -0.9; a.el.rotation.x = -0.5; }
+    bakeStatic(root);
+    root.position.set(P.x, 0, P.z); root.rotation.y = P.rot; root.updateMatrixWorld(true);
+    this.rk = 0; this.sk = 0; this.pk = 0; this.playT = 0; this.saluteT = 0;
+  }
+  // un point (x, z) du monde est-il dans l'emprise de la loge ?
+  covers(x, z) {
+    const P = this.P, dx = x - P.x, dz = z - P.z, c = Math.cos(P.rot), s = Math.sin(P.rot), lx = dx * c - dz * s, lz = dx * s + dz * c;
+    return Math.abs(lx) < P.W / 2 + 0.9 && lz > -1 && lz < P.D + 0.9;
+  }
+  at(x, y, z, v = new THREE.Vector3()) { return this.g.localToWorld(v.set(x, y, z)); }
+  headPos(v = new THREE.Vector3()) { return this.emp.head.getWorldPosition(v); }
+  resetMappa() {
+    const m = this.mappa; m.fall = false; m.held = true; m.mesh.position.set(0, -0.3, 0.12); m.mesh.rotation.set(0.3, 0, 0); this.emp.arms[1].el.add(m.mesh); m.mesh.visible = true;
+  }
+  reset() { this.resetMappa(); this.saluteT = 0; this.playT = 0; this.thumb.visible = false; }
+  play(d) { this.playT = Math.max(this.playT, d); }
+  salute() { this.saluteT = 7; this.play(4); }
+  dropMappa() {
+    const m = this.mappa; if (!m.held) return; m.held = false; m.fall = true; this.g.attach(m.mesh); m.v.set(rnd(-0.3, 0.3), 0.6, -1.4); m.spin = rnd(-1, 1);
+  }
+  update(dt, game) {
+    const E = this.emp, R = E.arms[1], t = game.time, P = this.P;
+    let raise = this.mappa.held && game.phase === 'countdown' && !game.parade && game.cd < 1.7 && game.mode !== 'show' ? 1 : 0, stand = 0;
+    if (game.parade?.k === 'box') raise = 0.55;
+    if (this.saluteT > 0) { this.saluteT -= dt; raise = 1; stand = 1; }
+    this.rk = lerp(this.rk, raise, 1 - Math.exp(-dt * 5)); this.sk = lerp(this.sk, stand, 1 - Math.exp(-dt * 3));
+    R.sh.rotation.x = lerp(-0.35, -2.75, this.rk) + (this.saluteT > 0 ? Math.sin(t * 5) * 0.08 : 0); R.el.rotation.x = lerp(-1.0, -0.12, this.rk); R.sh.rotation.z = lerp(0.1, 0.32, this.rk);
+    E.body.position.y = lerp(0.5, 0.98, this.sk); E.legsSit.visible = this.sk < 0.5; E.legsStand.visible = !E.legsSit.visible; E.g.position.z = this.P.zF + 2.9 + 0.15 - this.sk * 0.25;
+    this.thumb.visible = this.saluteT > 0;
+    E.head.rotation.y = Math.sin(t * 0.37) * 0.25; E.head.rotation.x = 0.12;
+    // musiciens : instruments levés pendant les fanfares
+    this.playT -= dt; this.pk = lerp(this.pk, this.playT > 0 ? 1 : 0, 1 - Math.exp(-dt * 6));
+    for (const m of this.mus) {
+      const k = this.pk, w = Math.sin(t * 2.6 + m.ph) * 0.03 * k;
+      m.pv.rotation.x = lerp(1.05, -0.3, k) + w;
+      for (const [i, a] of m.pp.arms.entries()) { a.sh.rotation.x = lerp(-0.25, -1.25 - i * 0.15, k) + w; a.el.rotation.x = lerp(-0.5, -0.75, k); }
+    }
+    // la mappa tombe en voletant sur le sable (ou sur la corniche)
+    const mp = this.mappa;
+    if (mp.fall) {
+      const o = mp.mesh, z = o.position.z, gy = z < -0.15 ? 0.03 : z < P.zF ? P.yL + 0.15 : P.yF + 0.24;
+      mp.v.y = Math.max(mp.v.y - 4 * dt, -1.25); mp.v.x *= Math.exp(-dt * 0.6); mp.v.z *= Math.exp(-dt * 0.5);
+      o.position.addScaledVector(mp.v, dt); o.position.x += Math.sin(t * 3.1) * 0.25 * dt;
+      o.rotation.x += dt * (1.8 + mp.spin); o.rotation.z = Math.sin(t * 2.3) * 0.6;
+      if (o.position.y <= gy) { o.position.y = gy; o.rotation.set(-Math.PI / 2, 0, rnd(-1, 1)); mp.fall = false; }
+    }
+  }
+}
+// Pétales de roses lancés sur le vainqueur
+class Petals {
+  constructor(scene) {
+    const n = this.n = 700;
+    const m = this.m = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.075, 0.055), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, color: 0xd8d0c8, fog: true }), n); // sans éclairage : un pétale vu par-dessous resterait noir
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; scene.add(m);
+    this.p = []; this.emit = null; this.d = new THREE.Object3D();
+    const pal = [0xc8102e, 0xe0457b, 0xf2a7c3, 0xfff4f0, 0xb01030, 0xe86a92, 0xf6c445], c = new THREE.Color();
+    for (let i = 0; i < n; i++) m.setColorAt(i, c.setHex(pal[i % pal.length]));
+  }
+  rain(r, dur = 6) { this.emit = { r, t: dur, acc: 0 }; }
+  clear() { this.p.length = 0; this.emit = null; this.m.count = 0; }
+  update(dt, t) {
+    const e = this.emit;
+    if (e) {
+      e.t -= dt; e.acc += dt * 120;
+      while (e.acc >= 1) { e.acc--; if (this.p.length >= this.n) this.p.shift(); const a = rnd(6.283), rr = Math.sqrt(Math.random()) * 9;
+        this.p.push({ x: e.r.x + (e.r.vx || 0) * 1.2 + Math.cos(a) * rr, y: rnd(5, 10), z: e.r.z + (e.r.vz || 0) * 1.2 + Math.sin(a) * rr, vy: -rnd(0.7, 1.3), ph: rnd(6.28), sp: rnd(2, 5), ax: rnd(6.28), life: 0, rest: false }); }
+      if (e.t <= 0) this.emit = null;
+    }
+    if (!this.p.length) { this.m.count = 0; return; }
+    const d = this.d;
+    for (let i = this.p.length - 1; i >= 0; i--) { const q = this.p[i]; q.life += dt; if (q.life > 22) this.p.splice(i, 1); }
+    this.p.forEach((q, i) => {
+      if (!q.rest) {
+        q.y += q.vy * dt; q.x += Math.sin(t * 1.7 + q.ph) * 0.45 * dt; q.z += Math.cos(t * 1.3 + q.ph) * 0.45 * dt;
+        if (q.y <= 0.012) { q.y = 0.012; q.rest = true; }
+        d.rotation.set(t * q.sp + q.ph, q.ax + t * 0.7, Math.sin(t * q.sp * 0.7 + q.ax) * 1.2);
+        q.rx = d.rotation.x; q.ry = d.rotation.y;
+      } else d.rotation.set(-Math.PI / 2, 0, q.ax);
+      d.position.set(q.x, q.y, q.z); d.updateMatrix(); this.m.setMatrixAt(i, d.matrix);
+    });
+    this.m.count = this.p.length; this.m.instanceMatrix.needsUpdate = true;
   }
 }
 
@@ -4228,6 +4598,7 @@ class CityTrack {
     if (m.river) this.buildRiver(m.river);
     // --- quartiers d'habitation, portiques, arbres ---
     this.buildCity();
+    { const bp = trPt(S_LINE + 13, H + 0.62); this.box = new Pulvinar(g, { x: bp.x, z: bp.z, rot: Math.atan2(bp.nx, bp.nz), yL: 2.4, zF: 1.8, yF: 5.0, D: 7.8, W: 13, colH: 2.45, pediment: false }); }
     this.buildCrowd(s0, s1);
     if (m.torches) this.buildTorches();
     this.buildHills();
@@ -4404,23 +4775,12 @@ class CityTrack {
     for (let s = 0; s < LAP; s += 0.85) {
       const inStand = s > s0 + 1 && s < s1 - 1, dense = inStand ? 1 : 0.55 + 0.35 * Math.sin(s * 0.021) * Math.sin(s * 0.007 + 1);
       for (const sd of [1, -1]) {
-        if (inStand) { for (let k = 0; k < 5; k++) if (Math.random() < 0.9) { const p = trPt(s + rnd(-0.2, 0.2), sd * (H + 1.6 + k * 1.5)); list.push([p.x, 1.6 + k * 0.85, p.z, p.x - p.nx * sd * 10, p.z - p.nz * sd * 10]); } continue; }
-        for (let r = 0; r < 2; r++) if (Math.random() < dense - r * 0.25) { const p = trPt(s + rnd(-0.25, 0.25), sd * (H + 1.3 + r * 1.0 + rnd(0, 0.3))); list.push([p.x, 0.2, p.z, p.x - p.nx * sd * 10, p.z - p.nz * sd * 10]); }
+        if (inStand) { for (let k = 0; k < 5; k++) if (Math.random() < 0.9) { const p = trPt(s + rnd(-0.2, 0.2), sd * (H + 1.6 + k * 1.5)); if (!this.box?.covers(p.x, p.z)) list.push([p.x, 1.6 + k * 0.85, p.z, p.x - p.nx * sd * 10, p.z - p.nz * sd * 10, 0]); } continue; }
+        for (let r = 0; r < 2; r++) if (Math.random() < dense - r * 0.25) { const p = trPt(s + rnd(-0.25, 0.25), sd * (H + 1.3 + r * 1.0 + rnd(0, 0.3))); if (!this.box?.covers(p.x, p.z)) list.push([p.x, 0.2, p.z, p.x - p.nx * sd * 10, p.z - p.nz * sd * 10, 1]); }
       }
     }
     list.sort(() => Math.random() - 0.5);
-    const body = new THREE.BoxGeometry(0.44, 0.62, 0.3).translate(0, 0.62, 0), head = new THREE.SphereGeometry(0.12, 8, 6).translate(0, 1.08, 0), legs = 0;
-    const pal = [0xf2ead8, 0xe8dcc0, 0xb3261e, 0x1f4fa8, 0x2f7d32, 0xd4a017, 0x9a6a3a, 0xf6f0e4, 0x7b4b8f, 0xc96f3b];
-    const skins = [0xe0b08a, 0xc08560, 0x9a6440, 0x6e4428, 0xd8a47c];
-    const bm = this.crowd = new THREE.InstancedMesh(mergeGeometries([body, new THREE.BoxGeometry(0.36, 0.32, 0.26).translate(0, 0.16, 0)]), bobShader(new THREE.MeshLambertMaterial()), list.length);
-    const hm = this.heads = new THREE.InstancedMesh(head, bobShader(new THREE.MeshLambertMaterial()), list.length);
-    const d = new THREE.Object3D(), col = new THREE.Color();
-    list.forEach(([x, y, z, fx, fz], i) => {
-      d.position.set(x, y, z); d.rotation.set(0, Math.atan2(fx - x, fz - z), 0); d.scale.setScalar(rnd(0.9, 1.1)); d.updateMatrix();
-      bm.setMatrixAt(i, d.matrix); hm.setMatrixAt(i, d.matrix);
-      bm.setColorAt(i, col.setHex(pal[(Math.random() * pal.length) | 0])); hm.setColorAt(i, col.setHex(skins[(Math.random() * skins.length) | 0]));
-    });
-    bm.castShadow = true; bm.frustumCulled = hm.frustumCulled = false; this.g.add(bm, hm); this.crowdMax = list.length;
+    this.crowd = makeCrowd(list, true); this.g.add(this.crowd); this.crowdMax = list.length;
   }
   ensureTorches() { if (!this.flames.length) this.buildTorches(); }
   // Flambeaux sur les parapets ; quelques vraies lumières suivent la caméra
@@ -4450,9 +4810,9 @@ class CityTrack {
     geo.computeVertexNormals();
     this.C.hill.side = THREE.DoubleSide; this.g.add(new THREE.Mesh(geo, this.C.hill));
   }
-  setQuality(q) { this.crowd.count = this.heads.count = Math.floor(this.crowdMax * ({ low: 0.35, mid: 0.7, high: 1, ultra: 1 }[q] ?? 1)); }
+  setQuality(q) { this.crowd.count = Math.floor(this.crowdMax * ({ low: 0.35, mid: 0.7, high: 1, ultra: 1 }[q] ?? 1)); }
   setLaps() {}
-  reset() { this.gateOpen = false; this.gateT = 0; }
+  reset() { this.gateOpen = false; this.gateT = 0; this.box.reset(); }
   update(dt, t) {
     if (this.gateOpen) this.gateT = Math.min(1, this.gateT + dt * 1.1);
     this.gates.position.y = this.gateT * 4.8; this.gates.visible = this.gateT < 1;
@@ -4806,6 +5166,7 @@ class CamRig {
   }
   update(dt, r, game, spect = false, kill = null) {
     const cam = this.cam; let mode = this.mode;
+    if (game.parade) { game.paradeCam(this, dt); return; }
     if (game.mode === 'demo' && !kill && this.cine(dt, game)) return;
     if (kill) {
       // ralenti du naufragium : la caméra tourne lentement autour du point d'impact
@@ -5626,7 +5987,7 @@ class Game {
     const sh = sun.shadow.camera; sh.left = -160; sh.right = 160; sh.top = 120; sh.bottom = -120; sh.near = 10; sh.far = 700;
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
     this.scene.add(sun, sun.target);
-    this.dust = new Dust(this.scene); this.marks = new Marks(this.scene); this.puddles = new Puddles(this.scene); this.rain = new Rain(this.scene);
+    this.dust = new Dust(this.scene); this.petals = new Petals(this.scene); this.marks = new Marks(this.scene); this.puddles = new Puddles(this.scene); this.rain = new Rain(this.scene);
     this.javelins = new Javelins(this); this.fx = new FX(this);
     this.sound = new Sound(); this.input = new InputManager(); this.net = new Net(this);
     this.racers = []; this.views = []; this.debris = []; this.obstacles = []; this.loose = [];
@@ -5807,6 +6168,7 @@ class Game {
       ui.hideMenu(); $('podium').classList.add('hide');
       $('touch').classList.toggle('hide', !(matchMedia('(pointer:coarse)').matches && n === 1));
       this.sound.init(); this.sound.music(false); this.sound.ebroue(0.6); this.sound.ebroue(2.4);
+      if ((this.mode === 'solo' || this.mode === 'local') && settings.parade !== false) this.paradeStart();
     }
   }
   // ---------- Atelier : vitrine d'un seul char, caméra orbitale ----------
@@ -5830,7 +6192,7 @@ class Game {
     this.time += dt; const t = this.time;
     if (!S.drag) { S.idle += dt; if (S.idle > 3) S.yaw += dt * 0.1; }
     r.speed = S.gallop ? 15 : 0; r.throttle = S.gallop ? 1 : 0; r.markAcc = 0; r.animate(dt, t);
-    this.track.update(dt, t); this.dust.update(dt); this.fx.update(dt);
+    this.track.update(dt, t); this.dust.update(dt); this.fx.update(dt); this.track.box?.update(dt, this);
     CROWD_U.uT.value = t; this.skyU.uT.value = t; LOOK.CLOTH_U.uT.value = t;
     // onglet « Aurige » : la caméra glisse vers un gros plan du conducteur
     const f = S.f = (S.f || 0) + ((S.focus ? 1 : 0) - (S.f || 0)) * (1 - Math.exp(-dt * 4)), hp = r.driver.head.getWorldPosition(S.hp ||= new THREE.Vector3());
@@ -5847,7 +6209,7 @@ class Game {
     for (const l of this.loose) this.scene.remove(l.g);
     for (const v of this.views) v.hud?.remove();
     this.racers = []; this.debris = []; this.loose = []; this.obstacles = []; this.views = [];
-    this.marks.clear(); this.dust.clear(); this.fx.clear(); this.puddles.clear(); this.javelins.clear(); $('cd').textContent = ''; $('touch').classList.add('hide');
+    this.marks.clear(); this.dust.clear(); this.petals.clear(); this.parade = null; $('parade').classList.add('hide'); $('paradeSkip').classList.add('hide'); $('huds').classList.remove('off'); this.fx.clear(); this.puddles.clear(); this.javelins.clear(); $('cd').textContent = ''; $('touch').classList.add('hide');
   }
   toMenu() {
     this.paused = false; $('pause').classList.add('hide'); $('podium').classList.add('hide');
@@ -5871,7 +6233,7 @@ class Game {
     if (!r || r.crashed || this.mode === 'client' || this.mode === 'demo' || this.phase !== 'race' || !(r.ctrl === 'local' || r.ctrl === 'remote')) return;
     r.combo = this.time - r.comboT < 3.5 ? r.combo + 1 : 1; r.comboT = this.time;
     const mult = Math.min(3, 1 + 0.25 * (r.combo - 1)), p = Math.round(pts * mult);
-    r.favScore += p; r.fav = Math.min(100, r.fav + p / 1.5);
+    r.favScore += p; r.fav = Math.min(100, r.fav + p / 1.5); this.cheer(r.x, r.z, 0.35 + pts / 50, 26);
     this.excite = Math.min(1.5, this.excite + 0.08 + pts / 120);
     for (const v of this.views) if (v.r === r && v.hud) v.hud.pop(p, label, mult);
     if (this.mode === 'host' && r.ctrl === 'remote') this.netEv(['k', r.idx, p, label, q2(mult)]);
@@ -5879,7 +6241,7 @@ class Game {
   // la foule acclame l'aurige : endurance pleine, char réparé, un pilum, élan
   unleash(r) {
     r.fav = 0; r.favUses++; r.stamina = 100; r.health = Math.min(100, r.health + 15); r.pila = Math.min(MAX_PILA, r.pila + 1); r.boost = Math.max(r.boost, 2.5);
-    this.excite = 1.5; this.sound.roar(); this.netEv(['u', r.idx]);
+    this.excite = 1.5; this.sound.roar(); this.netEv(['u', r.idx]); this.cheer(r.x, r.z, 1.2, 40);
     this.hudFor(r, 'La foule t’acclame !', 2);
   }
   onHit(by, v, n, why) {
@@ -6012,12 +6374,76 @@ class Game {
       this.netEv(['f', r.idx, q2(r.finishTime)]);
       const n = this.racers.filter(o => o.finished).length;
       if (n === 1 && this.mode !== 'demo') this.sound.fanfare();
+      if (n === 1) this.victory(r);
       this.hudFor(r, n === 1 ? 'Victoria !' : roman(n) + 'e place', 5);
     } else if (r.lap === this.laps && this.laps > 1) this.hudFor(r, 'Dernier tour !', 2);
     else if (r.lap > 1) this.hudFor(r, 'Tour ' + roman(r.lap), 1.5);
   }
+  // ---------- Foule : regards, ovations, pétales ----------
+  // la foule suit des yeux les chars proches de la caméra et se lève autour des exploits
+  crowdLook(dt) {
+    const cam = this.views[0]?.cam, R = CROWD_U.uR.value, H = CROWD_U.uH.value, cp = cam?.position;
+    const list = cp ? this.racers.slice().sort((a, b) => ((a.x - cp.x) ** 2 + (a.z - cp.z) ** 2) - ((b.x - cp.x) ** 2 + (b.z - cp.z) ** 2)) : this.racers;
+    for (let i = 0; i < 8; i++) {
+      const r = list[i]; if (!r) { R[i].set(0, 0, 0, 0); continue; }
+      const old = r.crashed && this.time - r.crashAt > 8, w = r.crashed ? (old ? 0 : 0.7) : this.phase === 'countdown' ? 0.12 : clamp(r.speed / 22, 0, 1) * 0.55;
+      R[i].set(r.x, r.z, w, old ? 0 : 1);
+    }
+    for (const h of H) h.z *= Math.exp(-dt * 0.45);
+  }
+  cheer(x, z, k = 0.8, rad = 30) { const H = CROWD_U.uH.value; let m = H[0]; for (const h of H) if (h.z < m.z) m = h; m.set(x, z, k, rad); }
+  // premier à l'arrivée : l'empereur se lève, fanfare des musiciens, pluie de pétales
+  victory(r) { this.track.box?.salute(); this.petals.rain(r); this.cheer(r.x, r.z, 1.4, 45); }
+  // ---------- Défilé : présentation des auriges avant le compte à rebours ----------
+  paradeStart() {
+    const n = this.racers.length, per = n > 8 ? 1.15 : n > 6 ? 1.4 : 1.75;
+    this.parade = { shots: [{ k: 'box', d: 3.6 }, ...this.racers.map(r => ({ k: 'r', r, d: per })), { k: 'gate', d: 2.4 }], i: 0, t: 0, k: 'box' };
+    this.track.box?.play(3.4); this.sound.fanfare(); this.sound.music(true); this.excite = 0.7;
+    $('huds').classList.add('off'); $('parade').classList.remove('hide'); $('paradeSkip').classList.remove('hide'); $('cd').textContent = '';
+    this.paradeShow();
+  }
+  paradeShow() {
+    const P = this.parade, sh = P.shots[P.i], el = $('parade'); P.k = sh.k;
+    if (sh.k === 'box') el.innerHTML = `<div class="pk">Ludi circenses</div><div class="pn">${esc(this.map.name)}</div><div class="pf">${roman(this.laps)} tours · ${this.racers.length} chars · l’empereur préside les jeux</div>`;
+    else if (sh.k === 'r') {
+      const r = sh.r, T = TEAMS[r.team], me = r.ctrl === 'local', st = LOOK.item('st', r.look.st)?.n || '';
+      const who = me ? (this.views.length > 1 ? 'Joueur ' + roman(r.slot + 1) : 'Votre aurige') : r.rival ? 'Rival' : 'Adversaire · ' + DIFF[this.diff]?.name;
+      const extra = r.rival ? `<div class="px">${r.rival.grudge > 30 ? 'Il a une revanche à prendre.' : 'Il vous a dans le viseur.'}</div>` : me ? `<div class="px">La foule scande votre nom !</div>` : '';
+      el.innerHTML = `<div class="pk">${who} · stalle ${roman(this.racers.indexOf(r) + 1)}</div><div class="pn">${esc(r.name)}</div><div class="pf"><i style="background:${T.css}"></i>Factio ${T.name} (${T.fr}) · ${esc(st)} · ${r.type === 'quadriga' ? 'quadrige' : 'bige'}</div>${extra}`;
+      if (me) { this.excite = 1.3; this.sound.play('acclam', { gain: 0.6, off: rnd(0, 14), dur: 2.4, fin: 0.2 }); this.cheer(r.x, r.z, 1.0, 40); } else if (Math.random() < 0.6) this.sound.ebroue();
+    } else el.innerHTML = `<div class="pk">Les auriges sont dans les stalles</div><div class="pn">Que les jeux commencent !</div>`;
+    el.classList.remove('pin'); void el.offsetWidth; el.classList.add('pin');
+  }
+  paradeStep(dt) {
+    const P = this.parade; P.t += dt;
+    if (P.t > 0.6 && navigator.getGamepads?.().some(gp => gp?.buttons.some(b => b.pressed))) return this.skipParade();
+    if (P.t >= P.shots[P.i].d) { P.i++; P.t = 0; if (P.i >= P.shots.length) return this.skipParade(); this.paradeShow(); }
+  }
+  skipParade() {
+    if (!this.parade) return; this.parade = null; this.cd = 3.9; this.sound.music(false);
+    $('parade').classList.add('hide'); $('paradeSkip').classList.add('hide'); $('huds').classList.remove('off');
+  }
+  paradeCam(rig, dt) {
+    const P = this.parade, sh = P.shots[P.i], cam = rig.cam, u = clamp(P.t / sh.d, 0, 1), e = u * u * (3 - 2 * u), B = this.track.box;
+    let fov = 40;
+    if (sh.k === 'box' && B) {
+      const h = B.headPos(_c); B.at(lerp(-6, 4, e), B.P.yF + lerp(3.4, 2.0, e), lerp(-15, -10, e), rig.pos);
+      rig.look.set(h.x, h.y - 0.5 - (1 - e) * 1.2, h.z); fov = lerp(44, 30, e);
+    } else if (sh.k === 'r') {
+      const r = sh.r, fx = Math.sin(r.h), fz = Math.cos(r.h), sd = P.i % 2 ? 1 : -1, sx = fz * sd, sz = -fx * sd, lat = lerp(1.3, 0.55, e);
+      r.driver.head.getWorldPosition(_c);
+      // de face, au-dessus des portes des stalles : l'attelage au premier plan, l'aurige dans l'axe
+      rig.pos.set(r.x + fx * 7.6 + sx * lat, lerp(4.0, 3.55, e), r.z + fz * 7.6 + sz * lat);
+      rig.look.set(lerp(r.x + fx * 2.0, _c.x, 0.55), _c.y - 0.35, lerp(r.z + fz * 2.0, _c.z, 0.55)); fov = lerp(40, 34, e);
+    } else {
+      const a = trPt(S_LINE + 26 - e * 6, 0), b = trPt(S_LINE - 12, 0);
+      rig.pos.set(a.x, 7.5 - e * 2, a.z); rig.look.set(b.x, 1.2, b.z); fov = 46;
+    }
+    cam.position.copy(rig.pos); cam.lookAt(rig.look); rig.fov = fov;
+    if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = fov; cam.updateProjectionMatrix(); }
+  }
   onGo() {
-    this.track.gateOpen = true;
+    this.track.gateOpen = true; this.track.box?.dropMappa(); this.track.box?.play(2.6);
     if (this.kind === 'career' && this.player) { const rv = this.racers.filter(o => o.rival).sort((a, b) => b.rival.grudge - a.rival.grudge); if (rv.length) setTimeout(() => this.taunt(rv[0].rival.grudge > 30 ? rv[0] : rv[(rnd(rv.length)) | 0], rv[0].rival.grudge > 30 ? 'grudge' : 'start'), 1800); }
     if (this.mode !== 'demo') { this.sound.fanfare(); const m = $('mappa'); m.classList.remove('fall'); void m.offsetWidth; m.classList.add('fall'); $('cd').textContent = 'Mappa !'; setTimeout(() => { if ($('cd').textContent === 'Mappa !') $('cd').textContent = ''; }, 1100); } }
   isNear(r, d) { return this.views.some(v => v.cam.position.distanceTo(_a.set(r.x, 1, r.z)) < d); }
@@ -6031,7 +6457,7 @@ class Game {
     if (!r) return;
     if (k === 'c') r.crash(e[2]);
     else if (k === 'w') { r.whipT = 0.45; if (this.isNear(r, 30)) this.sound.whip(); }
-    else if (k === 'f') { r.finished = true; r.finishTime = e[2]; const n = this.racers.filter(o => o.finished).length; if (n === 1) this.sound.fanfare(); this.hudFor(r, n === 1 ? 'Victoria !' : roman(n) + 'e place', 5); }
+    else if (k === 'f') { r.finished = true; r.finishTime = e[2]; const n = this.racers.filter(o => o.finished).length; if (n === 1) { this.sound.fanfare(); this.victory(r); } this.hudFor(r, n === 1 ? 'Victoria !' : roman(n) + 'e place', 5); }
     else if (k === 'h') this.hudFor(r, e[2], 1.5);
     else if (k === 'x') { this.hurtFlash(r, e[2]); for (const v of this.views) if (v.r === r) v.rig.shake = Math.min(2, v.rig.shake + e[2] * 0.05); }
   }
@@ -6047,7 +6473,8 @@ class Game {
     return r.ai.compute(this, dt);
   }
   step(dt) {
-    if (this.phase === 'countdown') {
+    if (this.phase === 'countdown' && this.parade) this.paradeStep(dt);
+    else if (this.phase === 'countdown') {
       this.cd -= dt;
       const n = Math.ceil(this.cd);
       if (this.mode !== 'demo' && n <= 3 && n >= 1 && n !== this.cdShown) { this.cdShown = n; $('cd').textContent = roman(n); this.sound.beep(); }
@@ -6340,12 +6767,12 @@ class Game {
     if ((this.mode === 'solo' || this.mode === 'local') && this.phase !== 'done') this.replays.record(dt);
     this.javelins.update(dt);
     this.updateLoose(dt, t);
-    this.track.update(dt, t); this.dust.update(dt); this.fx.update(dt); this.puddles.update(dt);
+    this.track.update(dt, t); this.dust.update(dt); this.fx.update(dt); this.puddles.update(dt); this.petals.update(dt, t); this.track.box?.update(dt, this);
     if (this.views[0]) this.rain.update(dt, this.views[0].cam);
     this.weather(dt);
     if (this.rules.dusk) this.duskUpdate(dt);
     this.excite = Math.max(0.15, this.excite - dt * 0.25);
-    CROWD_U.uT.value = t; CROWD_U.uE.value = 0.15 + this.excite * 0.6; this.skyU.uT.value = t; LOOK.CLOTH_U.uT.value = t;
+    this.excS = lerp(this.excS ?? 0.3, this.excite, 1 - Math.exp(-dt * 2.5)); CROWD_U.uT.value = t; CROWD_U.uE.value = 0.15 + this.excS * 0.6; this.crowdLook(dt); this.skyU.uT.value = t; LOOK.CLOTH_U.uT.value = t;
     this.scene.updateMatrixWorld();
     for (const r of this.racers) r.updateReins();
     for (const v of this.views) {
@@ -6426,7 +6853,7 @@ MODELS.background(settings.quality !== 'low');
 $('onTeam').innerHTML = ui.teamOpts(settings.team); $('onType').value = settings.type; $('nick').value = settings.nick || PROF.d.pseudo || '';
 ui.profBar(); PROF.sync();
 $('selMap').innerHTML = mapOpts(settings.map); $('onMap').innerHTML = mapOpts(settings.map);
-$('selQuality').value = settings.quality; $('vol').value = settings.vol; $('musVol').value = settings.mus; ui.keyTable();
+$('selQuality').value = settings.quality; $('vol').value = settings.vol; $('musVol').value = settings.mus; $('setParade').checked = settings.parade !== false; ui.keyTable();
 
 document.addEventListener('click', e => {
   game.sound.init();
@@ -6461,6 +6888,10 @@ $('btnCopy').onclick = async () => { try { await navigator.clipboard.writeText($
 $('selQuality').onchange = () => { settings.quality = $('selQuality').value; saveSettings(); game.applyQuality(); MODELS.background(settings.quality !== 'low'); for (const r of game.racers) r.lodT = 0; if (game.views.length === 1) game.composer = game.makeComposer(game.views[0].cam); };
 $('vol').oninput = () => { settings.vol = +$('vol').value; game.sound.setVol(settings.vol); saveSettings(); };
 $('musVol').oninput = () => { settings.mus = +$('musVol').value; game.sound.setMus(settings.mus); saveSettings(); };
+$('setParade').onchange = () => { settings.parade = $('setParade').checked; saveSettings(); };
+// le défilé se passe avec Entrée, Espace, Échap, un clic ou un bouton de manette
+addEventListener('keydown', e => { if (game.parade && ['Enter', 'NumpadEnter', 'Space', 'Escape'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); game.skipParade(); } }, true);
+$('paradeSkip').onclick = () => game.skipParade();
 $('btnResetKeys').onclick = () => { settings.binds = JSON.parse(JSON.stringify(DEFAULT_BINDS)); saveSettings(); ui.keyTable(); };
 $('keyTable').addEventListener('click', e => {
   const b = e.target.closest('[data-bind]'); if (!b) return;
