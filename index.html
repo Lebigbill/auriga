@@ -59,6 +59,23 @@ table.keys button{padding:4px 8px;min-height:34px;font-size:13px;font-family:"Al
 .hud .help{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);font-family:"Alegreya Sans";font-size:13px;background:rgba(0,0,0,.45);padding:4px 10px;border-radius:5px;white-space:nowrap;transition:opacity 1s}
 .hud canvas{display:block;width:170px;height:80px}
 .hud .red{position:absolute;inset:0;box-shadow:inset 0 0 120px rgba(140,0,0,.0);transition:box-shadow .2s}
+.hud .wind{position:absolute;inset:-12%;opacity:0;pointer-events:none;background:repeating-conic-gradient(from 0deg at 50% 54%,rgba(255,248,225,0) 0deg 1.5deg,rgba(255,248,225,.5) 1.8deg 2deg,rgba(255,248,225,0) 2.3deg 6.5deg);-webkit-mask:radial-gradient(ellipse at 50% 54%,transparent 34%,#000 80%);mask:radial-gradient(ellipse at 50% 54%,transparent 34%,#000 80%);transition:opacity .2s}
+.hud .arms{font-size:14px;color:#ffe2a0;margin:-2px 0 2px}
+.hud .asp{display:none}.hud .asp .sm{transition:color .2s}.hud .asp.full .sm{color:#cfeaff;text-shadow:0 0 8px rgba(120,190,255,.9)}
+.hud .dr u{background:linear-gradient(90deg,#4a8fd0,#c4e8ff)}
+#tuto{position:fixed;left:50%;top:12px;transform:translateX(-50%);width:min(560px,calc(100vw - 300px));min-width:min(340px,94vw);padding:10px 18px 9px;background:linear-gradient(rgba(58,30,14,.94),rgba(30,15,7,.94));border:2px solid var(--gold);border-radius:8px;color:#fff2d2;font-family:"Alegreya Sans",sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.6);pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.45);transition:border-color .3s}
+#tuto .tk{font-family:Cinzel,serif;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+#tuto .tt{font-family:Cinzel,serif;font-size:21px;font-weight:900;color:#ffe2a0;margin:1px 0 3px}
+#tuto .tx{font-size:16px;line-height:1.35}
+#tuto kbd{font-family:Cinzel,serif;font-size:13px;background:#f4ead2;color:#2a160c;border-radius:4px;padding:0 6px;border-bottom:2px solid #a88a4a;white-space:nowrap;text-shadow:none}
+#tuto .tip{color:#ffd27a;font-size:14px;margin-top:4px;min-height:0}
+#tuto .tb{height:6px;background:rgba(0,0,0,.45);border-radius:3px;margin:7px 0 4px;overflow:hidden}#tuto .tb u{display:block;height:100%;width:0;background:linear-gradient(90deg,#c9a227,#ffe08a);transition:width .15s}
+#tuto .ts{font-size:12px;color:#d9c29a;display:flex;align-items:center;justify-content:space-between;gap:10px}#tuto .tsk{opacity:.85}
+#tuto .tskip{pointer-events:auto;font-family:"Alegreya Sans",sans-serif;font-size:12px;padding:2px 10px;border-radius:12px;background:rgba(244,234,210,.14);color:#ffe2a0;border:1px solid rgba(201,162,39,.7);cursor:pointer;white-space:nowrap}
+#tuto.ok{border-color:#9fe08a}#tuto.ok .tt::after{content:" ✓";color:#9fe08a}
+@media (max-width:760px){#tuto{top:auto;bottom:118px;width:94vw}}
+@media (max-height:480px){#tuto{top:6px;padding:6px 12px 5px;width:min(520px,calc(100vw - 250px))}#tuto .tk{font-size:9px}#tuto .tt{font-size:15px;margin:0 0 1px}#tuto .tx{font-size:12.5px;line-height:1.25}#tuto kbd{font-size:10px}#tuto .tip{font-size:11.5px;margin-top:2px}#tuto .tb{margin:4px 0 3px}#tuto .ts{font-size:10px}#tuto .tskip{font-size:11px;padding:3px 10px}}
+@media (pointer:coarse){#tuto .tsk{display:none}.hud .help{display:none}}
 #cd{position:fixed;left:0;right:0;top:30%;text-align:center;font-family:Cinzel;font-weight:900;font-size:clamp(60px,14vw,170px);color:#ffe2a0;text-shadow:0 6px 0 #5a1a0c,0 0 40px rgba(0,0,0,.6);pointer-events:none}
 #mappa{position:fixed;left:50%;top:-140px;width:120px;height:110px;margin-left:-60px;background:linear-gradient(135deg,#fffaf0,#e9e0cf);border:3px solid #c9a227;border-radius:4px 4px 30px 10px;pointer-events:none;opacity:0}
 #mappa.fall{animation:fall 1.4s ease-in forwards}
@@ -85,7 +102,7 @@ table.keys button{padding:4px 8px;min-height:34px;font-size:13px;font-family:"Al
 #podium .win div{font-family:Cinzel;font-size:28px;font-weight:900;color:#ffe2a0;margin-top:-6px}
 #touch{position:fixed;inset:auto 0 0 0;display:flex;justify-content:space-between;padding:12px;pointer-events:none}
 #touch div{display:flex;gap:10px}
-#touch button{pointer-events:auto;width:64px;height:64px;border-radius:50%;padding:0;font-size:22px;opacity:.75}
+#touch button{pointer-events:auto;width:64px;height:64px;border-radius:50%;padding:0;font-size:22px;opacity:.75}#touch button.sm{width:50px;height:50px;font-size:14px;align-self:flex-end}
 #load{position:fixed;inset:0;display:grid;place-items:center;font-family:Cinzel;font-size:22px;color:#ffe2a0;background:#1b0d07;text-align:center;padding:20px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 .grid2 button,.grid3 button{padding:10px 8px}
@@ -156,6 +173,7 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
 .tile svg{width:40px;height:40px;grid-row:span 2;color:#ffd77a}
 .tile b{font-family:Cinzel,serif;font-size:17px;color:#fff1d0;line-height:1.15}
 .tile small{font-size:13px;color:#e3c992;line-height:1.25}
+.tile.wide{grid-column:span 2;min-height:58px}
 .tile.hero{grid-column:span 2;min-height:86px;background:linear-gradient(120deg,#a2301f,#5f160d 60%,#3a0f08)}
 .tile.hero b{font-size:22px}.tile.hero svg{width:52px;height:52px}.tile.hero{grid-template-columns:56px minmax(0,1fr)}
 .tile .badge{display:inline-block;margin-left:6px;vertical-align:3px;font-size:11px;font-family:Cinzel,serif;font-weight:700;padding:1px 7px;border-radius:10px;background:#ffd56a;color:#3a1a08;letter-spacing:.03em}
@@ -211,6 +229,7 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
     <div class="pcard" id="profBar"></div>
     <div class="tiles" id="tiles">
       <button class="tile hero" data-go="career"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="17"/><circle cx="24" cy="24" r="4"/><path d="M24 24 L41.0 24.0"/><path d="M24 24 L36.0 36.0"/><path d="M24 24 L24.0 41.0"/><path d="M24 24 L12.0 36.0"/><path d="M24 24 L7.0 24.0"/><path d="M24 24 L12.0 12.0"/><path d="M24 24 L24.0 7.0"/><path d="M24 24 L36.0 12.0"/></svg><b>Carrière</b><small id="tCareer">Quatre divisions, cinq rivaux, un titre de champion</small></button>
+      <button class="tile wide" data-go="tuto"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 20 L24 11 L40 20 L24 29 Z"/><path d="M14 23.5 V32 Q24 38 34 32 V23.5"/><path d="M40 20 V31"/><circle cx="40" cy="33" r="1.6"/></svg><b>Entraînement</b><small>Conduite, dérapage, aspiration, armes et pièges : une leçon guidée de quelques minutes</small></button>
       <button class="tile" data-go="atelier"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 36 Q10 22 22 18 L38 10 Q40 16 30 22 Q34 30 24 36 Z"/><path d="M14 40 L34 40"/><circle cx="31" cy="15" r="1.5" fill="currentColor"/></svg><b>Atelier</b><small id="tAtelier">Styles, peintures, ornements</small></button>
       <button class="tile" data-go="daily"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="24" r="8"/><path d="M36.0 24.0 L42.0 24.0"/><path d="M32.5 32.5 L36.7 36.7"/><path d="M24.0 36.0 L24.0 42.0"/><path d="M15.5 32.5 L11.3 36.7"/><path d="M12.0 24.0 L6.0 24.0"/><path d="M15.5 15.5 L11.3 11.3"/><path d="M24.0 12.0 L24.0 6.0"/><path d="M32.5 15.5 L36.7 11.3"/></svg><b>Course du jour</b><small id="tDaily">Mêmes conditions pour tous</small></button>
       <button class="tile" data-go="ludi"><svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 8 h20 v8 a10 10 0 0 1 -20 0 Z"/><path d="M14 11 H8 a6 6 0 0 0 7 8"/><path d="M34 11 H40 a6 6 0 0 1 -7 8"/><path d="M24 26 V34"/><path d="M16 40 h16 l-2 -6 h-12 Z"/></svg><b>Ludi</b><small id="tLudi">Règles spéciales de la semaine</small></button>
@@ -228,7 +247,10 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
       <kbd>Z Q S D · W A S D</kbd><span>Conduire (accélérer, tourner, freiner)</span>
       <kbd>Espace</kbd><span>Fouet : accélération, coûte de l'endurance</span>
       <kbd>F</kbd><span>Lancer un pilum sur l'adversaire devant vous</span>
+      <kbd>X</kbd><span>Lâcher des chausse-trapes derrière vous (II par course) : elles blessent les chevaux qui suivent</span>
       <kbd>A · E</kbd><span>Coup latéral à gauche ou à droite</span>
+      <kbd>S + virage</kbd><span>Dérapage : à pleine vitesse, freinez en braquant fort ; relâchez le frein pour sortir avec un élan</span>
+      <kbd>Aspiration</kbd><span>Restez juste derrière un char : la jauge bleue se remplit ; déboîtez alors pour un élan</span>
       <kbd>G</kbd><span>Libérer la faveur de la foule (jauge pleine)</span>
       <kbd>C</kbd><span>Changer de caméra</span>
       <kbd>P</kbd><span>Mode photo</span>
@@ -353,6 +375,7 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
       <label class="f">Volume<input type="range" id="vol" min="0" max="1" step="0.05" style="min-height:44px"></label>
       <label class="f">Musique du menu<input type="range" id="musVol" min="0" max="1" step="0.05" style="min-height:44px"></label>
       <label class="chk"><input type="checkbox" id="setParade"> Présentation des auriges avant la course</label>
+      <label class="chk"><input type="checkbox" id="setHazards"> Pièges sur la piste (sable meuble, amphores, pierres)</label>
       <p class="note">Sons et musique : <a href="https://vidassets.io" target="_blank" rel="noopener" style="color:inherit">VidAssets</a> (Music/SFX by VidAssets — https://vidassets.io).</p>
       <div>
         <table class="keys" id="keyTable"></table>
@@ -363,6 +386,7 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
   </div>
 </div>
 
+<div id="tuto" class="hide"><div class="tk">Entraînement · leçon <span class="tn"></span></div><div class="tt"></div><div class="tx"></div><div class="tip"></div><div class="tb"><u></u></div><div class="ts"><span class="tsk">Tab ou bouton Select : passer la leçon · Échap : pause</span><button class="tskip" type="button">Passer la leçon ›</button></div></div>
 <div id="pause" class="overlay hide"><div class="panel"><h2>Pause</h2><div class="stack"><button id="btnResume">Reprendre</button><button class="alt" id="btnRestart">Recommencer</button><button class="alt" id="btnQuit">Quitter au menu</button></div></div></div>
 
 <div id="podium" class="overlay hide"><div class="panel">
@@ -379,7 +403,7 @@ table.tb td.n{text-align:right;font-variant-numeric:tabular-nums}table.tb tr.me 
 
 <div id="rp" class="hide"></div><div id="rpCam" class="hide"></div><div id="pf" class="hide"><i></i><div class="cap"></div></div><div id="rpWipe"></div>
 <div id="photo" class="hide"><span>Flèches / ZQSD : tourner · molette ou +/− : zoom · glisser à la souris</span><button class="alt" id="phFilter">Filtre : naturel</button><button class="alt" id="phDof">Profondeur de champ : oui</button><button id="phSave">Enregistrer</button><button class="alt" id="phQuit">Quitter</button></div>
-<div id="touch" class="hide"><div><button data-t="left">◀</button><button data-t="right">▶</button></div><div><button data-t="down">■</button><button data-t="favor">★</button><button data-t="throw">↗</button><button data-t="whip">⚡</button><button data-t="up">▲</button></div></div>
+<div id="touch" class="hide"><div><button data-t="left">◀</button><button data-t="right">▶</button><button data-t="strikeL" class="sm" title="Coup à gauche">⚔◀</button><button data-t="strikeR" class="sm" title="Coup à droite">▶⚔</button></div><div><button data-t="down">■</button><button data-t="favor">★</button><button data-t="throw">↗</button><button data-t="trap">✶</button><button data-t="whip">⚡</button><button data-t="up">▲</button></div></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -476,14 +500,15 @@ const TYPES = {
   quadriga: { name: 'Quadriga', maxV: 27.5, accel: 6.9, turn: 1.3, grip: 3.9, mass: 1.5, halfW: 2.2, horses: [-1.68, -0.56, 0.56, 1.68] },
 };
 const DIFF = [
-  { name: 'Novice', speed: 0.86, aggr: 0.12, line: 4, whip: 0.35, jav: 0.15 },
-  { name: 'Aurige', speed: 0.95, aggr: 0.45, line: 2.2, whip: 0.7, jav: 0.45 },
-  { name: 'Champion', speed: 1.02, aggr: 0.7, line: 1, whip: 1, jav: 0.8 },
+  { name: 'Novice', speed: 0.86, aggr: 0.12, line: 4, whip: 0.35, jav: 0.15, trap: 0, draft: 0.3, err: 0.35 },
+  { name: 'Aurige', speed: 0.95, aggr: 0.45, line: 2.2, whip: 0.7, jav: 0.45, trap: 0.1, draft: 0.6, err: 0.15 },
+  { name: 'Champion', speed: 1.02, aggr: 0.7, line: 1, whip: 1, jav: 0.8, trap: 0.3, draft: 0.85, err: 0.04 },
 ];
-const IDLE = { throttle: 0, steer: 0, whip: false, strikeL: false, strikeR: false, throw: false, cam: false, favor: false };
+const IDLE = { throttle: 0, steer: 0, whip: false, strikeL: false, strikeR: false, throw: false, trap: false, cam: false, favor: false };
 const COAT_KEYS = ['bai', 'alezan', 'noir', 'gris'];
 const COAT_CSS = { bai: '#6b3a1e', alezan: '#a8582a', noir: '#1d1714', gris: '#b9b4ab' };
 const MAX_PILA = 3;
+const MAX_TRAPS = 2;
 
 // =====================================================================
 //  Progression : rangs, carrière, rivaux, chevaux, événements
@@ -509,7 +534,7 @@ const TIERS = [
 ];
 const PERS = {
   brute: { label: 'Brute', aggr: 0.3, jav: -0.1, whip: 0, speed: 0, kk: 0, line: 1 },
-  'rusé': { label: 'Rusé', aggr: 0, jav: 0.25, whip: 0, speed: 0.01, kk: 0.01, line: 0.6 },
+  'rusé': { label: 'Rusé', aggr: 0, jav: 0.25, whip: 0, speed: 0.01, kk: 0.01, line: 0.6, trap: 0.3 },
   loyal: { label: 'Loyal', aggr: -0.3, jav: -0.2, whip: 0, speed: 0.015, kk: 0, line: 1 },
   fou: { label: 'Fou', aggr: 0.2, jav: 0.1, whip: 0.4, speed: 0.025, kk: 0.05, line: 1.2 },
 };
@@ -860,11 +885,11 @@ GEO.javRib = new THREE.BoxGeometry(0.05, 0.14, 0.005).translate(0, 0.55, 0);
 
 // ---------- Réglages (persistés si possible) ----------
 const DEFAULT_BINDS = [
-  { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', whip: 'Space', throw: 'KeyF', strikeL: 'KeyQ', strikeR: 'KeyE', favor: 'KeyG', cam: 'KeyC' },
-  { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', whip: 'Enter', throw: 'ShiftRight', strikeL: 'Numpad1', strikeR: 'Numpad2', favor: 'Numpad5', cam: 'Numpad0' },
+  { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', whip: 'Space', throw: 'KeyF', trap: 'KeyX', strikeL: 'KeyQ', strikeR: 'KeyE', favor: 'KeyG', cam: 'KeyC' },
+  { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', whip: 'Enter', throw: 'ShiftRight', trap: 'Numpad4', strikeL: 'Numpad1', strikeR: 'Numpad2', favor: 'Numpad5', cam: 'Numpad0' },
 ];
-const ALT_BINDS = [{}, { whip: 'NumpadEnter', throw: 'Numpad3', strikeL: 'KeyK', strikeR: 'KeyL', favor: 'KeyH', cam: 'KeyJ' }];
-const ACTIONS = [['up', 'Accélérer'], ['down', 'Freiner'], ['left', 'Gauche'], ['right', 'Droite'], ['whip', 'Fouet'], ['throw', 'Lancer un pilum'], ['strikeL', 'Coup à gauche'], ['strikeR', 'Coup à droite'], ['favor', 'Faveur de la foule'], ['cam', 'Caméra']];
+const ALT_BINDS = [{}, { whip: 'NumpadEnter', throw: 'Numpad3', trap: 'KeyN', strikeL: 'KeyK', strikeR: 'KeyL', favor: 'KeyH', cam: 'KeyJ' }];
+const ACTIONS = [['up', 'Accélérer'], ['down', 'Freiner'], ['left', 'Gauche'], ['right', 'Droite'], ['whip', 'Fouet'], ['throw', 'Lancer un pilum'], ['trap', 'Lâcher des chausse-trapes'], ['strikeL', 'Coup à gauche'], ['strikeR', 'Coup à droite'], ['favor', 'Faveur de la foule'], ['cam', 'Caméra']];
 let settings = { quality: 'high', vol: 0.7, mus: 0.45, binds: JSON.parse(JSON.stringify(DEFAULT_BINDS)), nick: '', team: 0, type: 'biga', diff: 1, laps: 3, map: 'maximus', ghost: 'mine', players: [{ team: 0, type: 'biga' }, { team: 1, type: 'quadriga' }, { team: 2, type: 'biga' }, { team: 4, type: 'biga' }] };
 try { const s = JSON.parse(localStorage.getItem('auriga-settings') || 'null'); if (s) settings = { ...settings, ...s }; } catch (e) {}
 settings.binds = DEFAULT_BINDS.map((d, i) => ({ ...d, ...(settings.binds?.[i] || {}) }));
@@ -897,6 +922,8 @@ class Sound {
     this.crowd2 = this.loop(buf, 'bandpass', 1500, 0, 1.4);
     this.rain = this.loop(buf, 'highpass', 1800, 0, 0.5);
     this.fire = this.loop(bb, 'bandpass', 500, 0, 0.8);
+    this.wind = this.loop(buf, 'highpass', 900, 0, 0.7); // souffle de la vitesse et de l'aspiration
+    this.skid = this.loop(buf, 'bandpass', 1300, 0, 1.3); // roues qui glissent sur le sable
   }
   // ---------- sons enregistrés ----------
   loadSamples() {
@@ -951,6 +978,11 @@ class Sound {
   throwJ() { this.burst('bandpass', 700, 0.35, 0.35, 3); this.tone(300, 0.3, 0.05, 'sine', 0, -150); }
   pierce() { this.burst('highpass', 1500, 0.12, 0.5); this.tone(180, 0.2, 0.3, 'square', 0, -120); }
   squelch() { this.burst('lowpass', 400, 0.3, 0.35, 4); }
+  whoosh(k = 1) { this.burst('bandpass', 900, 0.55, 0.32 * k, 0.8); this.burst('highpass', 2600, 0.4, 0.16 * k, 0.7, 0.05); }
+  clay() { this.burst('bandpass', 1700, 0.28, 0.6, 1.4); this.burst('highpass', 3600, 0.18, 0.35, 1, 0.03); this.tone(430, 0.09, 0.14, 'triangle'); this.burst('lowpass', 500, 0.35, 0.3, 2, 0.05); }
+  stone() { this.burst('lowpass', 320, 0.22, 0.55, 1.2); this.tone(105, 0.16, 0.3, 'triangle', 0, -40); }
+  clink() { for (let i = 0; i < 5; i++) this.tone(rnd(2200, 3600), 0.07, 0.07, 'square', i * rnd(0.02, 0.05)); }
+  chime() { this.horn([[392, 0, 0.12], [523, 0.13, 0.32]]); }
   thunder(delay) { this.burst('lowpass', 120, 2.8, 1.0, 0.7, delay, this.brown); this.burst('lowpass', 400, 0.6, 0.6, 0.7, delay); }
   horn(notes) {
     const c = this.ctx; if (!c) return;
@@ -966,8 +998,12 @@ class Sound {
   roar() { if (this.play('acclam', { gain: 0.85, off: rnd(0, Math.max(0, (this.buf.acclam?.duration || 0) - 5)), dur: 4.5, fin: 0.25 })) { this.horn([[294, 0, .2], [392, .22, .2], [494, .44, .6]]); return; } this.burst('bandpass', 700, 2.4, 0.9, 0.6); this.burst('bandpass', 1500, 1.8, 0.45, 0.9, 0.1); this.horn([[294, 0, .2], [392, .22, .2], [494, .44, .6]]); }
   fanfare() { this.horn([[196, 0, .22], [262, .24, .22], [330, .48, .22], [392, .72, .55], [330, 1.32, .18], [392, 1.52, 1.1]]); }
   beep() { this.horn([[262, 0, .32]]); }
-  update(speed, excite, map) {
+  update(speed, excite, map, me) {
     if (!this.ctx) return; const t = this.ctx.currentTime;
+    const dr = me ? me.draft || 0 : 0, sl = me && me.sling > 0 ? 1 : 0, lat = me ? Math.abs(me.lat || 0) : 0;
+    this.wind.g.gain.setTargetAtTime(Math.min(1, speed / 28) ** 2 * 0.05 + dr * 0.09 + sl * 0.12, t, 0.2);
+    this.wind.f.frequency.setTargetAtTime(700 + speed * 28 + sl * 700, t, 0.3);
+    this.skid.g.gain.setTargetAtTime(clamp((lat - 1.6) / 5, 0, 1) * Math.min(1, speed / 10) * 0.2, t, 0.08);
     this.rumble.g.gain.setTargetAtTime(Math.min(1, speed / 26) * 0.5, t, 0.1);
     const rec = this.crowdS ? 0.5 : 1; // foule enregistrée : la synthèse ne fait plus qu'épaissir
     this.crowd.g.gain.setTargetAtTime((0.05 + excite * 0.32) * rec, t, 0.3);
@@ -985,39 +1021,42 @@ class Sound {
 // =====================================================================
 class InputManager {
   constructor() {
-    this.keys = new Set(); this.prev = [{}, {}, {}, {}]; this.touch = {}; this.capture = null;
+    this.keys = new Set(); this.prev = [{}, {}, {}, {}]; this.touch = {}; this.capture = null; this.hit = new Map(); this.tapped = {};
     addEventListener('keydown', e => {
       if (this.capture) { e.preventDefault(); this.capture(e.code); this.capture = null; return; }
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-      this.keys.add(e.code);
+      this.keys.add(e.code); this.hit.set(e.code, performance.now()); // la frappe est retenue jusqu'à la prochaine lecture, même si la touche est déjà relâchée
       if (game?.inRace && /^(Arrow|Space|Numpad|Enter|Shift)/.test(e.code)) e.preventDefault();
     });
     addEventListener('keyup', e => this.keys.delete(e.code));
-    addEventListener('blur', () => this.keys.clear());
+    addEventListener('blur', () => { this.keys.clear(); this.hit.clear(); });
     document.querySelectorAll('#touch button').forEach(b => {
       const k = b.dataset.t;
-      b.addEventListener('pointerdown', e => { e.preventDefault(); this.touch[k] = true; });
+      b.addEventListener('pointerdown', e => { e.preventDefault(); this.touch[k] = true; this.tapped[k] = performance.now(); });
       for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(ev, () => { this.touch[k] = false; });
     });
   }
   pads() { try { return [...(navigator.getGamepads?.() || [])].filter(Boolean); } catch (e) { return []; } }
   read(slot, sets) {
-    const st = { up: 0, down: 0, left: 0, right: 0, whip: 0, throw: 0, strikeL: 0, strikeR: 0, favor: 0, cam: 0, steer: 0 };
+    const st = { up: 0, down: 0, left: 0, right: 0, whip: 0, throw: 0, trap: 0, strikeL: 0, strikeR: 0, favor: 0, cam: 0, steer: 0 };
     for (const si of sets) {
       const b = settings.binds[si], alt = ALT_BINDS[si];
-      for (const [a] of ACTIONS) if (this.keys.has(b[a]) || (alt[a] && this.keys.has(alt[a]))) st[a] = 1;
+      for (const [a] of ACTIONS) {
+        if (this.keys.has(b[a]) || (alt[a] && this.keys.has(alt[a]))) st[a] = 1;
+        for (const c of [b[a], alt[a]]) if (c && this.hit.has(c)) { if (performance.now() - this.hit.get(c) < 300) st[a] = 1; this.hit.delete(c); }
+      }
     }
-    if (slot === 0) for (const k of ['up', 'down', 'left', 'right', 'whip', 'throw', 'favor']) if (this.touch[k]) st[k] = 1;
+    if (slot === 0) for (const k of ['up', 'down', 'left', 'right', 'whip', 'throw', 'trap', 'favor', 'strikeL', 'strikeR']) if (this.touch[k] || performance.now() - (this.tapped[k] || -1e9) < 300) { st[k] = 1; this.tapped[k] = 0; }
     const gp = this.pads()[slot];
     if (gp) {
       const ax = gp.axes[0] || 0; if (Math.abs(ax) > 0.15) st.steer = ax;
       const bt = i => gp.buttons[i] ? gp.buttons[i].value || (gp.buttons[i].pressed ? 1 : 0) : 0;
       if (bt(7) > 0.1) st.up = bt(7); if (bt(6) > 0.1) st.down = bt(6);
       if (bt(0) > 0.5) st.whip = 1; if (bt(1) > 0.5) st.favor = 1; if (bt(2) > 0.5) st.throw = 1; if (bt(4) > 0.5) st.strikeL = 1; if (bt(5) > 0.5) st.strikeR = 1; if (bt(3) > 0.5) st.cam = 1;
-      if (bt(14) > 0.5) st.left = 1; if (bt(15) > 0.5) st.right = 1;
+      if (bt(14) > 0.5) st.left = 1; if (bt(15) > 0.5) st.right = 1; if (bt(13) > 0.5) st.trap = 1; if (bt(8) > 0.5) st.sel = 1;
     }
     const p = this.prev[slot]; const edge = k => !!st[k] && !p[k];
-    const out = { throttle: clamp(st.up - st.down, -1, 1), steer: st.steer || (st.right - st.left), whip: edge('whip'), throw: edge('throw'), strikeL: edge('strikeL'), strikeR: edge('strikeR'), favor: edge('favor'), cam: edge('cam') };
+    const out = { throttle: clamp(st.up - st.down, -1, 1), steer: st.steer || (st.right - st.left), whip: edge('whip'), throw: edge('throw'), trap: edge('trap'), strikeL: edge('strikeL'), strikeR: edge('strikeR'), favor: edge('favor'), cam: edge('cam'), sel: edge('sel') };
     this.prev[slot] = st; return out;
   }
 }
@@ -3271,6 +3310,8 @@ class Chariot {
     const g0 = trGrid(lane); this.x = g0.x; this.z = g0.z; this.h = g0.h; this.vx = this.vz = 0; this.speed = 0; this.lat = 0;
     this.steer = 0; this.throttle = 0; this.stamina = 100; this.health = 100; this.boost = 0; this.whipT = 0; this.whipCd = 0; this.strikeT = 0; this.strikeCd = 0; this.strikeDir = 1;
     this.pila = MAX_PILA; this.throwCd = 0; this.throwT = 0; this.dripT = 1; this.onSlick = false;
+    // chausse-trapes, dérapage, aspiration, sable meuble, élastique de l'IA
+    this.traps = MAX_TRAPS; this.trapCd = 0; this.drift = 0; this.driftHold = 0; this.driftBoostCd = 0; this.draft = 0; this.draftT = 0; this.draftOut = 0; this.sling = 0; this.soft = 0; this.softMsg = 0; this.rb = 1;
     const tc = trackCoord(this.x, this.z); this.s = tc.s; this.off = tc.off; this.prog = tc.s; this.lap = 0;
     this.finished = false; this.finishTime = 0; this.crashed = false; this.place = 0; this.markAcc = 0; this.stepT = 0; this.hitCd = 0; this.grindCd = 0;
     this.circ = [{ x: 0, z: 0, r: 1.0 }, { x: 0, z: 0, r: this.P.halfW * 0.85 }];
@@ -3284,6 +3325,8 @@ class Chariot {
     n *= this.dmgIn * (this.game.rules.dmg || 1);
     if (by && by !== this) { this.lastHitBy = by; this.lastHitT = this.game.time; this.game.onHit(by, this, n, why); }
     this.health -= n;
+    if (this.game.rules.tuto && this.health < 20) this.health = 20; // entraînement : jamais de naufragium
+    this.game.tuto?.event('dmg', this, why);
     if (n >= 4) this.game.bleed(this, n, at);
     if (n >= 7 && !at) this.game.fx.splinter(this.x, 0.95, this.z, this.vx, this.vz, Math.min(10, n / 2) | 0, TEAMS[this.team].color);
     this.game.hurtFlash(this, n);
@@ -3298,11 +3341,15 @@ class Chariot {
   }
   step(inp, dt) {
     const g = this.game, P = this.P;
-    this.whipCd -= dt; this.strikeCd -= dt; this.boost -= dt; this.strikeT -= dt; this.hitCd -= dt; this.grindCd -= dt; this.throwCd -= dt;
+    this.whipCd -= dt; this.strikeCd -= dt; this.boost -= dt; this.strikeT -= dt; this.hitCd -= dt; this.grindCd -= dt; this.throwCd -= dt; this.trapCd -= dt; this.driftBoostCd -= dt;
+    this.sling = Math.max(0, this.sling - dt);
     this.whipT = Math.max(0, this.whipT - dt); this.throwT = Math.max(0, this.throwT - dt);
     if (this.crashed) return;
     if (g.phase === 'countdown') inp = IDLE;
-    this.steer += (inp.steer - this.steer) * Math.min(1, dt * 7);
+    // direction : le volant revient plus vite qu'il ne braque (humains)
+    const human = this.ctrl === 'local' || this.ctrl === 'remote';
+    const back = human && (inp.steer * this.steer < 0 || Math.abs(inp.steer) < Math.abs(this.steer) - 0.05);
+    this.steer += (inp.steer - this.steer) * Math.min(1, dt * (back ? 11 : 7));
     this.throttle = inp.throttle;
     if (inp.whip && this.whipCd <= 0) {
       this.whipCd = 0.55; this.whipT = 0.45;
@@ -3310,33 +3357,62 @@ class Chariot {
       g.onWhip(this);
     }
     if (inp.throw && this.throwCd <= 0 && this.pila > 0 && !this.finished && g.phase === 'race' && !g.rules.noWeapons) { this.throwCd = 0.8; this.pila--; this.throwT = 0.5; g.javelins.throw(this); }
+    if (inp.trap && this.trapCd <= 0 && this.traps > 0 && !this.finished && g.phase === 'race' && !g.rules.noWeapons) { this.trapCd = 1; this.traps--; g.hazards.drop(this); }
     if (inp.favor && this.fav >= 100 && !this.finished && g.phase === 'race') g.unleash(this);
     this.stamina = Math.min(100, this.stamina + (this.boost > 0 ? 0 : this.staRegen) * dt);
     // saignement : traînée de gouttes quand le char est très abîmé
     if (this.health < 45) { this.dripT -= dt; if (this.dripT <= 0) { this.dripT = 0.9 + this.health / 40; g.bleed(this, 2); } }
-    this.h -= P.turn * this.steer * Math.min(1, this.speed / 4) * dt;
+    // dérapage contrôlé (humains) : freiner en braquant fort à pleine vitesse fait pivoter le char, qui glisse ;
+    // relâcher le frein après un vrai dérapage donne un petit élan
+    const V = Math.hypot(this.vx, this.vz);
+    const wantDrift = human && this.throttle < -0.05 && Math.abs(this.steer) > 0.6 && V > (this.drift > 0.3 ? 0.45 : 0.7) * P.maxV * this.speedMul && g.phase === 'race';
+    this.drift = wantDrift ? Math.min(1, this.drift + dt * 4) : Math.max(0, this.drift - dt * 3);
+    if (this.drift > 0.8) this.driftHold += dt;
+    if (!wantDrift && this.driftHold > 0) {
+      if (this.driftHold > 0.55 && this.speed > 10 && this.driftBoostCd <= 0) { this.driftBoostCd = 2.5; this.boost = Math.max(this.boost, 0.5 + Math.min(0.7, this.driftHold * 0.35)); g.onDriftOut(this); }
+      this.driftHold = 0;
+    }
+    if (this.drift > 0.4 && g.isNear(this, 70) && Math.random() < dt * 24) g.dust.burst(this.x, this.z, 2, this.vx * 0.35, this.vz * 0.35, 1.3);
+    // aspiration : derrière un char, moins de résistance ; en déboîtant, la jauge pleine donne un élan
+    const dr = this.draft = g.draftFrom(this);
+    if (dr > 0) { this.draftT = Math.min(1, this.draftT + dr * dt / 1.4); this.draftOut = 0; }
+    else {
+      this.draftOut += dt;
+      if (this.draftT > 0.75 && this.draftOut > 0.1 && this.speed > 12 && g.phase === 'race') { this.sling = 1.6; this.draftT = 0; g.onSling(this); }
+      this.draftT = Math.max(0, this.draftT - dt * 0.9);
+    }
+    this.h -= P.turn * this.steer * Math.min(1, this.speed / 4) * (1 + 0.35 * this.drift) * dt;
     const fx = Math.sin(this.h), fz = Math.cos(this.h), rx = -fz, rz = fx;
     let f = this.vx * fx + this.vz * fz, l = this.vx * rx + this.vz * rz;
     if ((inp.strikeL || inp.strikeR) && this.strikeCd <= 0 && !g.rules.noWeapons) {
       this.strikeCd = 1.4; this.strikeT = 0.4; this.strikeDir = inp.strikeR ? 1 : -1; l += this.strikeDir * 5; g.onStrike(this);
     }
-    const maxV = P.maxV * this.speedMul * (this.boost > 0 ? 1.2 : 1) * (this.stamina < 12 ? 0.86 : 1) * (0.82 + 0.18 * this.health / 100) * (this.finished ? 0.5 : 1);
+    const sf = this.soft;
+    const maxV = P.maxV * this.speedMul * this.rb * (this.boost > 0 ? 1.2 : 1) * (this.stamina < 12 ? 0.86 : 1) * (0.82 + 0.18 * this.health / 100) * (this.finished ? 0.5 : 1)
+      * (1 + 0.07 * dr) * (this.sling > 0 ? 1.06 : 1) * (1 - 0.2 * sf);
+    const acc = P.accel * (1 + 0.25 * dr) * (this.sling > 0 ? 1.4 : 1) * (1 - 0.3 * sf);
     let a;
-    if (this.throttle > 0.05) a = f < maxV ? P.accel * this.throttle * (1.15 - f / maxV) : -2.5;
-    else if (this.throttle < -0.05) a = -11 * -this.throttle;
-    else a = -1.2;
+    if (this.throttle > 0.05) a = f < maxV ? acc * this.throttle * (1.15 - f / maxV) : -2.5 - 4 * sf;
+    else if (this.throttle < -0.05) a = -11 * -this.throttle * (1 - 0.7 * this.drift);
+    else a = -1.2 - 2 * sf;
     f = Math.max(0, f + a * dt);
     // adhérence : sable, boue, flaques de sang ou d'eau
     const slick = g.puddles.slickAt(this.x, this.z);
     if (slick < 1 && !this.onSlick && f > 6) { l += rnd(-1, 1) * f * 0.08; this.onSlick = true; g.hudFor(this, 'Glissade !', 1); if (this.audible) g.sound.squelch(); if (slick < 0.3) this.slideOk = g.time + 1.6; }
     if (slick === 1) this.onSlick = false;
-    const grip = P.grip * (1.35 - 0.55 * clamp(f / P.maxV, 0, 1.2)) * g.map.grip * slick;
-    l *= Math.exp(-grip * dt);
-    const slip = Math.abs(l);
-    f = Math.max(0, f - slip * 0.35 * dt);
-    if (slip > 5.5) {
-      this.damage((slip - 5.5) * 7 * dt, 'dérapage');
-      if (slip > 10.5 && f > 11 && this.strikeT <= 0) this.crash('renversé');
+    // contre-braquer (braquer du côté où l'on glisse) aide à rattraper la glissade
+    const counter = human && this.steer * l > 0 ? 1 + 0.5 * Math.abs(this.steer) : 1;
+    const grip0 = P.grip * (1.35 - 0.55 * clamp(f / P.maxV, 0, 1.2)) * g.map.grip * slick, lN = l * Math.exp(-grip0 * counter * dt);
+    if (this.drift > 0 && f > 0) {
+      // en dérapage, la vitesse tourne vers l'avant du char au lieu d'être perdue : on garde l'élan dans le virage
+      const V0 = Math.hypot(f, l), b = Math.atan2(l, f) * Math.exp(-grip0 * 1.6 * dt), Vn = V0 * (1 - 0.08 * dt);
+      f = lerp(f, Vn * Math.cos(b), this.drift); l = lerp(lN, Vn * Math.sin(b), this.drift);
+    } else l = lN;
+    const slip = Math.abs(l), dk = this.drift * 3;
+    f = Math.max(0, f - slip * 0.35 * (1 - 0.6 * this.drift) * dt);
+    if (slip > 5.5 + dk) {
+      this.damage((slip - 5.5 - dk) * 7 * dt, 'dérapage');
+      if (slip > 10.5 + dk && f > 11 && this.strikeT <= 0 && !g.rules.tuto) this.crash('renversé');
     }
     this.vx = fx * f + rx * l; this.vz = fz * f + rz * l;
     this.x += this.vx * dt; this.z += this.vz * dt;
@@ -3667,8 +3743,9 @@ class Puddles {
     const geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const bm = new THREE.MeshStandardMaterial({ map: TEX.blood, color: 0x5a0606, transparent: true, depthWrite: false, roughness: 0.22, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -3 });
     const wm = new THREE.MeshStandardMaterial({ map: TEX.blood, color: 0x4d5a66, transparent: true, opacity: 0.85, depthWrite: false, roughness: 0.02, metalness: 0.4, polygonOffset: true, polygonOffsetFactor: -3 });
-    this.blood = new THREE.InstancedMesh(geo, bm, 220); this.water = new THREE.InstancedMesh(geo, wm, 40);
-    for (const m of [this.blood, this.water]) { m.count = 0; m.frustumCulled = false; m.receiveShadow = true; scene.add(m); }
+    const om = new THREE.MeshStandardMaterial({ map: TEX.blood, color: 0x231a0c, transparent: true, opacity: 0.9, depthWrite: false, roughness: 0.06, metalness: 0.55, polygonOffset: true, polygonOffsetFactor: -3 });
+    this.blood = new THREE.InstancedMesh(geo, bm, 220); this.water = new THREE.InstancedMesh(geo, wm, 40); this.oil = new THREE.InstancedMesh(geo, om, 40);
+    for (const m of [this.blood, this.water, this.oil]) { m.count = 0; m.frustumCulled = false; m.receiveShadow = true; scene.add(m); }
   }
   add(x, z, r, kind = 'blood', life = 50) {
     const arr = this.list.filter(p => p.kind === kind);
@@ -3676,22 +3753,231 @@ class Puddles {
     this.list.push({ x, z, r, kind, life, t: 0, rot: rnd(6.28) });
   }
   slickAt(x, z) {
-    for (const p of this.list) if (p.t > 0.2 && (x - p.x) ** 2 + (z - p.z) ** 2 < (p.r * 0.85) ** 2) return p.kind === 'water' ? 0.4 : 0.28;
+    for (const p of this.list) if (p.t > 0.2 && (x - p.x) ** 2 + (z - p.z) ** 2 < (p.r * 0.85) ** 2) return p.kind === 'water' ? 0.4 : p.kind === 'oil' ? 0.3 : 0.28;
     return 1;
   }
   update(dt) {
-    let nb = 0, nw = 0; const d = this.d;
+    let nb = 0, nw = 0, no = 0; const d = this.d;
     for (const p of this.list) {
-      p.t += dt; if (p.kind === 'blood') p.life -= dt;
+      p.t += dt; if (p.kind !== 'water') p.life -= dt;
       const s = p.r * 2 * Math.min(1, p.t / 0.5) * Math.min(1, p.life / 6);
       d.position.set(p.x, 0.016, p.z); d.rotation.set(0, p.rot, 0); d.scale.set(s, 1, s); d.updateMatrix();
-      if (p.kind === 'blood') this.blood.setMatrixAt(nb++, d.matrix); else this.water.setMatrixAt(nw++, d.matrix);
+      if (p.kind === 'blood') this.blood.setMatrixAt(nb++, d.matrix); else if (p.kind === 'oil') this.oil.setMatrixAt(no++, d.matrix); else this.water.setMatrixAt(nw++, d.matrix);
     }
     this.list = this.list.filter(p => p.life > 0);
-    this.blood.count = nb; this.water.count = nw;
-    this.blood.instanceMatrix.needsUpdate = true; this.water.instanceMatrix.needsUpdate = true;
+    this.blood.count = nb; this.water.count = nw; this.oil.count = no;
+    this.blood.instanceMatrix.needsUpdate = true; this.water.instanceMatrix.needsUpdate = true; this.oil.instanceMatrix.needsUpdate = true;
   }
-  clear() { this.list = []; this.blood.count = this.water.count = 0; }
+  clear() { this.list = []; this.blood.count = this.water.count = this.oil.count = 0; }
+}
+
+// =====================================================================
+//  Pièges : sable meuble, amphores (huile), pierres, chausse-trapes
+//  La disposition vient d'une graine : identique chez l'hôte et les invités.
+// =====================================================================
+class Hazards {
+  constructor(game) {
+    this.g = game; this.list = []; this.traps = []; this.nid = 0; this.tid = 1; this.R = mulberry(7); this.on = false;
+    this.grp = new THREE.Group(); game.scene.add(this.grp);
+    // amphore : profil tourné, deux anses
+    const pr = [[0, 0], [0.07, 0.01], [0.11, 0.06], [0.2, 0.22], [0.23, 0.38], [0.2, 0.52], [0.11, 0.62], [0.075, 0.7], [0.07, 0.8], [0.095, 0.83], [0.07, 0.85]].map(([x, y]) => new THREE.Vector2(x * 1.25, y * 1.25));
+    this.ampGeo = new THREE.LatheGeometry(pr, 16); this.handleGeo = new THREE.TorusGeometry(0.075, 0.017, 6, 10, Math.PI);
+    this.ampMat = new THREE.MeshStandardMaterial({ color: 0xb4643a, roughness: 0.78 });
+    this.stoneGeo = new THREE.DodecahedronGeometry(0.42, 0); this.stoneMat = new THREE.MeshStandardMaterial({ color: 0x8c8477, roughness: 0.92, flatShading: true });
+    // sable meuble (ou boue en ville) : tache ondulée aux bords fondus
+    const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d');
+    // cœur plus sombre et creusé, bourrelet clair de sable remué sur le pourtour
+    x.save(); x.scale(1, 2); const rim = x.createRadialGradient(64, 64, 10, 64, 64, 63);
+    rim.addColorStop(0, '#8e8e8e'); rim.addColorStop(0.58, '#a4a4a4'); rim.addColorStop(0.8, '#ffffff'); rim.addColorStop(1, '#f2f2f2');
+    x.fillStyle = rim; x.fillRect(0, 0, 128, 128); x.restore();
+    for (let y = 0; y < 256; y += 6) { x.strokeStyle = `rgba(0,0,0,${0.22 + Math.random() * 0.18})`; x.lineWidth = 2.4; x.beginPath(); for (let u = 0; u <= 128; u += 8) x.lineTo(u, y + Math.sin(u * 0.09 + y * 0.7) * 2.4); x.stroke();
+      x.strokeStyle = 'rgba(255,255,255,.22)'; x.lineWidth = 1.2; x.beginPath(); for (let u = 0; u <= 128; u += 8) x.lineTo(u, y + 2.2 + Math.sin(u * 0.09 + y * 0.7) * 2.4); x.stroke(); }
+    for (let i = 0; i < 1400; i++) { x.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,.26)' : 'rgba(255,255,255,.34)'; x.fillRect(Math.random() * 128, Math.random() * 256, 1.6, 1.6); }
+    x.globalCompositeOperation = 'destination-in'; x.save(); x.scale(1, 2);
+    const gr = x.createRadialGradient(64, 64, 14, 64, 64, 63); gr.addColorStop(0, '#000'); gr.addColorStop(0.62, 'rgba(0,0,0,.9)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 128, 128); x.restore();
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+    this.softMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+    // chausse-trapes : petites pointes de fer
+    this.cal = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.11, 0), new THREE.MeshStandardMaterial({ color: 0x4a4542, metalness: 0.75, roughness: 0.42 }), 320);
+    this.cal.count = 0; this.cal.frustumCulled = false; this.cal.castShadow = true; game.scene.add(this.cal); this.d = new THREE.Object3D();
+  }
+  clear() {
+    for (const h of this.list) { this.grp.remove(h.o); if (h.k === 'soft') h.o.geometry.dispose(); }
+    this.list = []; this.traps = []; this.cal.count = 0; this.on = false; this.dirty = false;
+  }
+  setup(seed) {
+    this.clear(); this.nid = 0; if (!seed) return; // mêmes numéros chez l'hôte et chez les invités
+    this.on = true; this.R = mulberry(seed); const R = this.R, mid = (TR.lo + TR.hi) / 2;
+    this.softMat.color.set(TR.city ? 0x6a5238 : this.g.map.sand);
+    const ok = s => { const m = ((s - S_LINE) % LAP + LAP) % LAP; return m > 75 && m < LAP - 50; }; // ni départ ni arrivée
+    // sommets des virages
+    const apex = []; let inC = false, best = 0, bs = 0;
+    for (let s = 0; s < LAP; s += 4) { const k = Math.abs(trK(s)); if (k > 1 / 110) { if (!inC || k > best) { best = k; bs = s; } inC = true; } else if (inC) { apex.push(bs); inC = false; best = 0; } }
+    if (inC) apex.push(bs);
+    for (const a of apex) {
+      const sg = Math.sign(trK(a)), ins = sg < 0 ? TR.lo : TR.hi, out = sg < 0 ? TR.hi : TR.lo, di = Math.sign(mid - ins), dout = Math.sign(mid - out);
+      // sable meuble à l'extérieur du virage : il punit ceux qui élargissent trop
+      if (R() < 0.65 && ok(a)) { const w = Math.min(6, (TR.hi - TR.lo) * 0.3); this.addSoft(a + R() * 10 - 5, out + dout * (w / 2 + 0.3), w, 14 + R() * 8); }
+      // amphores tombées d'une charrette, sur la trajectoire d'entrée
+      const se = a - 15 - R() * 15; if (R() < 0.55 && ok(se)) this.addAmph(se, ins + di * (3 + R() * 3));
+    }
+    // au moins un tas d'amphores par course
+    const free = apex.filter(a => ok(a - 25));
+    if (!this.list.some(h => h.k === 'amph') && free.length) { const a = free[(R() * free.length) | 0], sg = Math.sign(trK(a)), ins = sg < 0 ? TR.lo : TR.hi; this.addAmph(a - 20 - R() * 8, ins + Math.sign(mid - ins) * (3 + R() * 3)); }
+    // pierres sur les lignes droites
+    for (let s = 0; s < LAP; s += 90) {
+      const s1 = s + R() * 60; if (!(trStraight(s1, 25) && ok(s1)) || R() > 0.55) continue;
+      const o = TR.lo + 2 + R() * (TR.hi - TR.lo - 4); this.addStone(s1, o); if (R() < 0.4) this.addStone(s1 + 2 + R() * 3, o + (R() < 0.5 ? -1.6 : 1.6));
+    }
+  }
+  // leçon de l'entraînement : trois pièges droit devant
+  lesson(r) {
+    this.on = true; const off = clamp(r.off, TR.lo + 4, TR.hi - 4);
+    this.addSoft(r.s + 70, off, 6, 16); this.addAmph(r.s + 115, off); this.addStone(r.s + 150, off - 1.2); this.addStone(r.s + 153, off + 1.4);
+  }
+  addSoft(s, off, w, len) {
+    s = ((s % LAP) + LAP) % LAP; const n = 10, pos = [], uv = [], idx = [];
+    for (let i = 0; i <= n; i++) {
+      const si = s - len / 2 + len * i / n;
+      for (const [u, o] of [[0, off - w / 2], [1, off + w / 2]]) { const q = trPt(si, o); pos.push(q.x, 0.012, q.z); uv.push(u, i / n); }
+      if (i < n) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+    const m = new THREE.Mesh(geo, this.softMat); m.receiveShadow = true; m.renderOrder = 1; this.grp.add(m);
+    const p = trPt(s, off); this.list.push({ id: this.nid++, k: 'soft', s, off, w, len, x: p.x, z: p.z, o: m, alive: true });
+  }
+  addAmph(s, off) {
+    s = ((s % LAP) + LAP) % LAP; const R = this.R, p = trPt(s, off), n = 2 + ((R() * 2) | 0), grp = new THREE.Group();
+    grp.position.set(p.x, 0, p.z); grp.rotation.y = R() * 6.28;
+    for (let i = 0; i < n; i++) {
+      const m = new THREE.Mesh(this.ampGeo, this.ampMat); m.castShadow = m.receiveShadow = true;
+      const a = i / n * 6.28 + R(); m.position.set(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42);
+      if (R() < 0.35) { m.rotation.set(0, R() * 6.28, Math.PI / 2); m.position.y = 0.26; }
+      for (const sd of [-1, 1]) { const h = new THREE.Mesh(this.handleGeo, this.ampMat); h.position.set(sd * 0.115, 0.86, 0); h.rotation.z = -sd * Math.PI / 2; m.add(h); }
+      grp.add(m);
+    }
+    this.grp.add(grp); this.list.push({ id: this.nid++, k: 'amph', s, off, x: p.x, z: p.z, r: 0.85, o: grp, alive: true });
+  }
+  addStone(s, off) {
+    s = ((s % LAP) + LAP) % LAP; const R = this.R, p = trPt(s, off), m = new THREE.Mesh(this.stoneGeo, this.stoneMat), sc = 0.75 + R() * 0.55;
+    m.castShadow = m.receiveShadow = true; m.scale.set(sc * (0.9 + R() * 0.5), sc * 0.65, sc); m.rotation.set(R() * 3, R() * 6, R() * 3); m.position.set(p.x, 0.18 * sc, p.z);
+    this.grp.add(m); this.list.push({ id: this.nid++, k: 'stone', s, off, x: p.x, z: p.z, r: 0.42 * sc, o: m, alive: true, cd: 0 });
+  }
+  addTrap(id, x, z, owner) {
+    const R = mulberry(id * 7919 + 13), pts = [], tc = trackCoord(x, z);
+    for (let i = 0; i < 16; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * 1.45; pts.push([x + Math.cos(a) * d, z + Math.sin(a) * d, R() * 6.28, R() * 6.28]); }
+    this.traps.push({ id, x, z, s: tc.s, off: tc.off, owner, t: 0, life: 30, hit: new Set(), pts }); this.dirty = true;
+  }
+  // un aurige lâche ses chausse-trapes derrière lui
+  drop(r) {
+    const g = this.g, fx = Math.sin(r.h), fz = Math.cos(r.h), x = r.x - fx * 1.6, z = r.z - fz * 1.6, id = this.tid++;
+    this.addTrap(id, x, z, r.idx); g.netEv(['t', id, q2(x), q2(z), r.idx]);
+    g.hudFor(r, 'Chausse-trapes lâchées !', 1); if (g.isNear(r, 35)) g.sound.clink();
+  }
+  // sable meuble sous le char (0 à 1)
+  softAt(r) {
+    for (const h of this.list) {
+      if (h.k !== 'soft') continue; let ds = r.s - h.s; if (ds > LAP / 2) ds -= LAP; if (ds < -LAP / 2) ds += LAP;
+      const a = h.len / 2 - Math.abs(ds), b = h.w / 2 - Math.abs(r.off - h.off); if (a > 0 && b > 0) return Math.min(1, a / 2.5) * Math.min(1, b / 1.2);
+    }
+    return 0;
+  }
+  // pièges à éviter devant un aurige (IA)
+  near(r) {
+    const out = [];
+    for (const h of this.list) {
+      if (!h.alive) continue; let ds = h.s - r.s; if (ds < -LAP / 2) ds += LAP; if (ds > LAP / 2) ds -= LAP;
+      if (h.k === 'soft') { if (ds > -h.len / 2 && ds < 36 + h.len / 2) out.push({ off: h.off, r: h.w / 2 - 0.4 }); }
+      else if (ds > -2 && ds < 42) out.push({ off: h.off, r: h.r + 0.35 });
+    }
+    for (const tp of this.traps) { if (tp.owner === r.idx) continue; let ds = tp.s - r.s; if (ds < -LAP / 2) ds += LAP; if (ds > LAP / 2) ds -= LAP; if (ds > -3 && ds < 40) out.push({ off: tp.off, r: 1.9 }); }
+    return out;
+  }
+  // contacts (hôte ou hors ligne)
+  step(dt) {
+    const g = this.g; if (g.mode === 'client') return;
+    const rs = g.racers.filter(r => !r.crashed);
+    for (const r of rs) {
+      const sf = r.soft = this.list.length ? this.softAt(r) : 0;
+      if (sf > 0.3 && r.speed > 8) {
+        if (g.time > r.softMsg) { r.softMsg = g.time + 3; g.hudFor(r, TR.city ? 'Boue !' : 'Sable meuble !', 1); }
+        if (g.isNear(r, 60) && Math.random() < dt * 14) g.dust.burst(r.x, r.z, 3, r.vx * 0.3, r.vz * 0.3, 1.6);
+      }
+    }
+    for (const h of this.list) {
+      if (!h.alive || h.k === 'soft') continue;
+      for (const r of rs) {
+        if (Math.abs(r.x - h.x) > 7 || Math.abs(r.z - h.z) > 7) continue;
+        for (const c of h.k === 'stone' ? [r.circ[0]] : r.circ) { // les chevaux enjambent les pierres, les roues les heurtent
+          const dx = c.x - h.x, dz = c.z - h.z, rr = c.r + h.r;
+          if (dx * dx + dz * dz >= rr * rr) continue;
+          if (h.k === 'amph') this.smash(h, r); else this.kick(h, r, true);
+          break;
+        }
+        if (!h.alive) break;
+      }
+    }
+    for (const tp of this.traps) for (const r of rs) {
+      if (tp.hit.has(r.idx) || (r.idx === tp.owner && tp.t < 3)) continue;
+      const c = r.circ[1]; // les sabots
+      if ((c.x - tp.x) ** 2 + (c.z - tp.z) ** 2 < (c.r + 1.4) ** 2) { tp.hit.add(r.idx); this.trapHit(tp, r); }
+    }
+  }
+  smash(h, r) {
+    const g = this.g; h.alive = false; h.o.visible = false;
+    g.fx.splinter(h.x, 0.5, h.z, r.vx, r.vz, 14, 0xb4643a); g.dust.burst(h.x, h.z, 6, r.vx * 0.3, r.vz * 0.3, 1.3);
+    g.puddles.add(h.x + r.vx * 0.1, h.z + r.vz * 0.1, 1.8, 'oil', 45);
+    if (r.speed > 8) { r.damage(3, 'amphores'); g.onImpact(r, 2.5); }
+    g.hudFor(r, 'Amphores brisées : de l’huile !', 1.2);
+    if (g.isNear(r, 35)) g.sound.clay();
+    g.netEv(['a', h.id]);
+  }
+  kick(h, r, wheel) {
+    if (h.cd > 0) return; h.cd = 1;
+    const g = this.g, v = r.speed, fx = Math.sin(r.h), fz = Math.cos(r.h), sd = ((h.x - r.x) * -fz + (h.z - r.z) * fx) > 0 ? 1 : -1;
+    if (wheel && v > 5) {
+      // la roue passe sur la pierre : secousse, dégâts, le char est rejeté de l'autre côté
+      r.damage(1.5 + v * 0.18, 'pierre'); r.vx -= -fz * sd * 2.2; r.vz -= fx * sd * 2.2;
+      g.onImpact(r, 3 + v * 0.12); g.hudFor(r, 'Pierre !', 0.8);
+    }
+    const dd = 1.6 + v * 0.08; let nx = h.x + (-fz * sd) * dd + fx * 0.6, nz = h.z + (fx * sd) * dd + fz * 0.6;
+    const tc = trackCoord(nx, nz, h.s), off = clamp(tc.off, TR.lo + 0.6, TR.hi - 0.6); if (off !== tc.off) { const q = trPt(tc.s, off); nx = q.x; nz = q.z; }
+    this.move(h, nx, nz); g.dust.burst(h.x, h.z, 4, r.vx * 0.3, r.vz * 0.3, 1);
+    if (g.isNear(r, 30)) g.sound.stone();
+    g.netEv(['s', h.id, q2(h.x), q2(h.z)]);
+  }
+  move(h, x, z) { h.x = x; h.z = z; const tc = trackCoord(x, z, h.s); h.s = tc.s; h.off = tc.off; h.o.position.x = x; h.o.position.z = z; h.o.rotation.x += 1.3; h.o.rotation.y += 0.7; }
+  trapHit(tp, r) {
+    const g = this.g, by = g.racers[tp.owner], foe = by && by !== r ? by : null;
+    r.damage(6, 'chausse-trapes', r.circ[1], foe); r.stamina = Math.max(0, r.stamina - 30);
+    g.hudFor(r, 'Chausse-trapes ! Les chevaux boitent', 1.6);
+    if (foe) g.crowd(foe, 12, 'Chausse-trapes');
+    if (g.isNear(r, 30)) { g.sound.clink(); g.sound.burst('bandpass', 700, 0.3, 0.3, 2); }
+    g.tuto?.event('trap', foe, r);
+  }
+  // invité : événements de l'hôte
+  netEvent(e) {
+    const g = this.g, [k, id] = e;
+    if (k === 't') { if (!this.traps.some(t => t.id === id)) { this.addTrap(id, e[2], e[3], e[4]); if (g.views.some(v => v.cam.position.distanceTo(_a.set(e[2], 1, e[3])) < 35)) g.sound.clink(); } return; }
+    const h = this.list.find(x => x.id === id); if (!h || !h.alive) return;
+    if (k === 'a') { h.alive = false; h.o.visible = false; g.fx.splinter(h.x, 0.5, h.z, 0, 0, 14, 0xb4643a); g.puddles.add(h.x, h.z, 1.8, 'oil', 45); if (g.views.some(v => v.cam.position.distanceTo(_a.set(h.x, 1, h.z)) < 35)) g.sound.clay(); }
+    else if (k === 's') this.move(h, e[2], e[3]);
+  }
+  // animation des chausse-trapes (lancer en éventail) et fin de vie
+  update(dt) {
+    for (const h of this.list) if (h.cd > 0) h.cd -= dt;
+    let dirty = this.dirty; this.dirty = false;
+    for (const tp of this.traps) { tp.t += dt; if (tp.t < 0.5) dirty = true; }
+    const n0 = this.traps.length; this.traps = this.traps.filter(tp => tp.t < tp.life); if (this.traps.length !== n0) dirty = true;
+    if (!dirty) return;
+    let k = 0; const d = this.d;
+    for (const tp of this.traps) {
+      const e = Math.min(1, tp.t / 0.35);
+      for (const [x, z, a, b] of tp.pts) { if (k >= 320) break; d.position.set(lerp(tp.x, x, e), 0.06 + Math.sin(e * Math.PI) * 0.35, lerp(tp.z, z, e)); d.rotation.set(a, b, 0); d.updateMatrix(); this.cal.setMatrixAt(k++, d.matrix); }
+    }
+    this.cal.count = k; this.cal.instanceMatrix.needsUpdate = true;
+  }
 }
 
 // =====================================================================
@@ -4847,10 +5133,13 @@ class CityTrack {
 class AIController {
   constructor(r, diff) {
     const d = this.d = { ...DIFF[diff] }, p = PERS[r.persona];
-    if (p) { d.aggr = clamp(d.aggr + p.aggr, 0, 1); d.jav = clamp(d.jav + p.jav, 0, 1); d.whip = clamp(d.whip + p.whip, 0, 1.4); d.line *= p.line; }
+    if (p) { d.aggr = clamp(d.aggr + p.aggr, 0, 1); d.jav = clamp(d.jav + p.jav, 0, 1); d.whip = clamp(d.whip + p.whip, 0, 1.4); d.line *= p.line; if (p.trap) d.trap = clamp(d.trap + p.trap, 0, 1); }
     this.kk = p ? p.kk : 0;
     this.r = r; this.pref = rnd(0, d.line * 2); this.lane = null; this.think = 0; this.target = 0; this.javWait = rnd(4, 9); this.foe = null;
+    this.trapWait = rnd(6, 12); this.kkJit = 1; this.tuck = null; this.tuckLead = null; this.tuckWant = false; this.force = null;
   }
+  // signe de la courbure du prochain virage marqué (négatif : à gauche)
+  nextTurn(s) { for (let d = 10; d < 160; d += 6) { const k = trK(s + d); if (Math.abs(k) > 1 / 160) return k; } return 0; }
   compute(game, dt) {
     const r = this.r, P = r.P, v = r.speed, d = this.d;
     // rancune : un rival vexé cherche le joueur (blocage, faux, pila)
@@ -4858,12 +5147,27 @@ class AIController {
     const inner = TR.lo + P.halfW + 1.3, outer = TR.hi - P.halfW - 1;
     this.think -= dt;
     if (this.think <= 0 || this.lane === null) {
-      this.think = 0.25;
+      this.think = 0.25 + d.err * 0.5;
+      this.kkJit = 1 - d.err * rnd(0, 0.1); // petites erreurs d'appréciation (presque aucune au niveau Champion)
       // trajectoire idéale un peu en avance (corde des virages), plus la préférence de couloir de l'IA
       const fr = trLine(r.s + 12 + v * 0.7);
-      let tgt = (fr < 0 ? -fr * inner : fr * outer) - Math.sign(fr || -1) * this.pref * (TR.city ? 0.6 : 1);
+      let tgt = (fr < 0 ? -fr * inner : fr * outer) - Math.sign(fr || -1) * this.pref * (TR.city ? 0.6 : 1) + rnd(-1, 1) * d.err * 2.5;
+      // aspiration : en ligne droite, se caler derrière le char juste devant, puis déboîter côté corde quand la jauge est pleine
+      this.tuck = null;
+      if (game.phase === 'race' && d.draft > 0 && !r.finished && trStraight(r.s, 35)) {
+        let lead = null, bd = 26;
+        for (const o of game.racers) { if (o === r || o.crashed || o.finished) continue; const ds = o.prog - r.prog; if (ds > 4 && ds < bd && Math.abs(o.speed - v) < 5) { bd = ds; lead = o; } }
+        if (lead !== this.tuckLead) { this.tuckLead = lead; this.tuckWant = Math.random() < d.draft; }
+        if (lead && this.tuckWant) {
+          if (r.draftT > 0.8 && bd < 15) {
+            const side = Math.sign(this.nextTurn(r.s)) || 1, w = P.halfW + lead.P.halfW + 1.6;
+            let o2 = lead.off + side * w; if (o2 < inner || o2 > outer) o2 = lead.off - side * w;
+            tgt = o2;
+          } else { tgt = lead.off; this.tuck = lead; }
+        }
+      }
       for (const o of game.racers) {
-        if (o === r || o.crashed) continue;
+        if (o === r || o.crashed || (o === this.tuck && o.prog - r.prog > 5.5)) continue;
         const ds = o.prog - r.prog;
         if (ds > 0.5 && ds < 12 + v * 0.6 && Math.abs(o.off - tgt) < P.halfW + o.P.halfW + 0.5 && o.speed < v + 1.5) {
           const out = o.off + P.halfW + o.P.halfW + 1.4;
@@ -4873,6 +5177,7 @@ class AIController {
       // débris et flaques à éviter
       const near = game.obstacles.filter(ob => { let ds = ob.s - r.s; if (ds < -LAP / 2) ds += LAP; if (ds > LAP / 2) ds -= LAP; return ds > -2 && ds < 45; });
       for (const p of game.puddles.list) if (p.r > 0.6) { const tc = trackCoord(p.x, p.z); let ds = tc.s - r.s; if (ds < -LAP / 2) ds += LAP; if (ds > -1 && ds < 30) near.push({ off: tc.off, r: p.r * 0.7 }); }
+      for (const h of game.hazards.near(r)) near.push(h); // sable meuble, amphores, pierres, chausse-trapes
       if (near.length) {
         const free = x => near.every(ob => Math.abs(ob.off - x) > P.halfW * 0.6 + ob.r + 0.7);
         for (const dx of [0, 2.5, -2.5, 5, -5, 7.5, -7.5, 10, -10, 13, -13, 16, -16, 20, 24]) { const c = clamp(tgt + dx, inner, outer); if (free(c)) { tgt = c; break; } }
@@ -4882,11 +5187,12 @@ class AIController {
         if (ds < -1 && ds > -8 && Math.abs(o.off - r.off) < 5) tgt = lerp(tgt, o.off, 0.4 * d.aggr);
       }
       if (this.foe) { const ds = this.foe.prog - r.prog; if (Math.abs(ds) < 9) tgt = lerp(tgt, this.foe.off, 0.45); }
+      if (this.force != null) tgt = this.force; // couloir imposé (entraînement)
       this.target = clamp(tgt, inner, outer);
     }
     this.lane = this.lane === null ? r.off : lerp(this.lane, this.target, 1 - Math.exp(-dt * 1.6));
     // vitesse cible : la plus faible vitesse permise par les virages à venir, freinage compris
-    const kk = (0.92 + 0.12 * d.speed + this.kk) * (TR.city ? 0.95 : 1);
+    const kk = (0.92 + 0.12 * d.speed + this.kk) * (TR.city ? 0.95 : 1) * this.kkJit;
     let vt = 99;
     for (let ds = 0, look = v * v / 18 + 20; ds <= look; ds += 3) {
       const k = trK(r.s + ds); if (Math.abs(k) < 1 / 400) continue;
@@ -4895,6 +5201,11 @@ class AIController {
       vt = Math.min(vt, Math.sqrt(vc * vc + 18 * Math.max(0, ds - 3 - v * 0.2)));
     }
     let throttle = v < vt - 0.5 ? 1 : v > vt + 1 ? -1 : 0.25;
+    // ne pas emboutir le char de devant : on lève le pied s'il est trop près dans le même couloir
+    if (throttle > 0.25 && game.phase === 'race') for (const o of game.racers) {
+      if (o === r || o.crashed) continue; const ds = o.prog - r.prog;
+      if (ds > 0 && ds < 6.5 && Math.abs(o.off - r.off) < P.halfW + o.P.halfW && v > o.speed + 0.5 && !(o === this.foe && d.aggr > 0.5)) { throttle = 0.2; break; }
+    }
     if (r.finished) throttle = Math.min(throttle, 0.35);
     const tp = trPt(r.s + 6 + v * 0.45, this.lane);
     const err = wrapA(Math.atan2(tp.x - r.x, tp.z - r.z) - r.h);
@@ -4910,7 +5221,13 @@ class AIController {
     }
     this.javWait -= dt;
     if (racing && r.pila > 0 && game.raceTime > 8 && this.javWait <= 0 && !game.rules.noWeapons && game.javelins.target(r) && Math.random() < d.jav * dt * 0.35 * (this.foe && game.javelins.target(r) === this.foe ? 2 : 1)) { thr = true; this.javWait = rnd(7, 14) / (0.4 + d.jav); }
-    return { throttle, steer, whip, strikeL, strikeR, throw: thr, cam: false, favor: false };
+    // chausse-trapes quand un adversaire colle au train
+    let trap = false; this.trapWait -= dt;
+    if (racing && r.traps > 0 && game.raceTime > 10 && this.trapWait <= 0 && !game.rules.noWeapons && d.trap > 0) for (const o of game.racers) {
+      if (o === r || o.crashed) continue; const ds = r.prog - o.prog;
+      if (ds > 4 && ds < 14 && Math.abs(o.off - r.off) < 2.4) { this.trapWait = rnd(5, 10); if (Math.random() < d.trap * 0.5 * (o === this.foe ? 2 : 1)) trap = true; break; }
+    }
+    return { throttle, steer, whip, strikeL, strikeR, throw: thr, trap, cam: false, favor: false };
   }
 }
 
@@ -4928,7 +5245,7 @@ class Net {
   }
   reset() {
     this.evSeq = 0; this.evs = []; this.lastEv = 0; this.chat = []; this.chatId = 0; this.seenChat = new Map(); this.myChat = 0; this.inCnt = new Map();
-    this.buf = []; this.sendT = 0; this.cnt = { w: 0, l: 0, r: 0, j: 0, f: 0 }; this.seenEp = 0; this.ep = 0; this.lastSt = null; this.resShown = 0; this.chatShown = 0; this.lobbySig = '';
+    this.buf = []; this.sendT = 0; this.cnt = { w: 0, l: 0, r: 0, j: 0, f: 0, t: 0 }; this.seenEp = 0; this.ep = 0; this.lastSt = null; this.resShown = 0; this.chatShown = 0; this.lobbySig = '';
   }
   status(t) { $('netStatus').textContent = t; }
   mode() { return this.roomNs ? 'room' : window.claude?.use ? (this.roomTried ? 'none' : 'wait') : 'supa'; }
@@ -5067,7 +5384,7 @@ class Net {
       const idx = gm.rc.findIndex(r => r[4] === this.me);
       if (idx >= 0) {
         this.seenEp = gm.ep; this.buf = []; this.lastEv = gm.ev0 || 0; this.resShown = 0;
-        this.g.startRace({ mode: 'client', laps: gm.laps, diff: gm.diff, map: gm.map, ranked: !!gm.ranked, rules: gm.dusk ? { dusk: true } : {}, racers: gm.rc.map(([team, type, name, coats, , pid, look]) => ({ team, type: type ? 'quadriga' : 'biga', name, pid: pid || null, look: LOOK.fix(look), coats: coats.split('').map(c => ({ b: 'bai', a: 'alezan', n: 'noir', g: 'gris' }[c])), ctrl: 'net' })) }, idx);
+        this.g.startRace({ mode: 'client', laps: gm.laps, diff: gm.diff, map: gm.map, ranked: !!gm.ranked, hz: gm.hz || 0, rules: gm.dusk ? { dusk: true } : {}, racers: gm.rc.map(([team, type, name, coats, , pid, look]) => ({ team, type: type ? 'quadriga' : 'biga', name, pid: pid || null, look: LOOK.fix(look), coats: coats.split('').map(c => ({ b: 'bai', a: 'alezan', n: 'noir', g: 'gris' }[c])), ctrl: 'net' })) }, idx);
       }
     }
     if (!gm && this.g.mode === 'client') { this.g.toMenu(); ui.resetReady(); ui.showLobby(false, this.code); ui.renderLobby(h.lobby || [], false); }
@@ -5089,8 +5406,9 @@ class Net {
     racers.forEach(r => { r.coats = (r.type === 'biga' ? [0, 0] : [0, 0, 0, 0]).map(() => COAT_KEYS[rnd(4) | 0]); });
     this.ep = Date.now() % 1e9;
     const rc = racers.map(r => [r.team, r.type === 'quadriga' ? 1 : 0, r.name, r.coats.map(c => c[0]).join(''), r.peer || '', r.pid || '', r.look]);
-    this.setPres({ game: { ep: this.ep, laps: cfg.laps, diff: cfg.diff, map: cfg.map, ranked: ranked ? 1 : 0, dusk: cfg.dusk ? 1 : 0, rc, ev0: this.evSeq }, res: null, st: null, cfg });
-    this.g.startRace({ mode: 'host', laps: cfg.laps, diff: cfg.diff, map: cfg.map, ranked, racers, rules: cfg.dusk ? { dusk: true } : {} });
+    const hz = settings.hazards === false ? 0 : ((Math.random() * 1e9) | 0) || 1; // pièges : même graine pour tous
+    this.setPres({ game: { ep: this.ep, laps: cfg.laps, diff: cfg.diff, map: cfg.map, ranked: ranked ? 1 : 0, dusk: cfg.dusk ? 1 : 0, rc, ev0: this.evSeq, hz }, res: null, st: null, cfg });
+    this.g.startRace({ mode: 'host', laps: cfg.laps, diff: cfg.diff, map: cfg.map, ranked, racers, hz, rules: cfg.dusk ? { dusk: true } : {} });
     this.advertise();
   }
   backToLobby() { for (const p of this.lobby || []) if (!p.host) p.ready = false; this.setPres({ game: null, res: null, st: null, ev: [] }); setTimeout(() => this.advertise(), 50); }
@@ -5098,23 +5416,23 @@ class Net {
   ev(e) { if (this.g.mode !== 'host') return; this.evs.push([++this.evSeq, ...e]); this.evs = this.evs.slice(-12); this.evDirty = true; }
   inputFor(peer) {
     const p = this.others.get(peer), i = p?.inp; if (!Array.isArray(i)) return IDLE;
-    const prev = this.inCnt.get(peer) || [0, 0, 0, 0, 0]; const edge = k => (+i[k + 2] || 0) > prev[k];
-    const out = { throttle: clamp(+i[0] || 0, -1, 1), steer: clamp(+i[1] || 0, -1, 1), whip: edge(0), strikeL: edge(1), strikeR: edge(2), throw: edge(3), favor: edge(4), cam: false };
-    this.inCnt.set(peer, [+i[2] || 0, +i[3] || 0, +i[4] || 0, +i[5] || 0, +i[6] || 0]); return out;
+    const prev = this.inCnt.get(peer) || [0, 0, 0, 0, 0, 0]; const edge = k => (+i[k + 2] || 0) > prev[k];
+    const out = { throttle: clamp(+i[0] || 0, -1, 1), steer: clamp(+i[1] || 0, -1, 1), whip: edge(0), strikeL: edge(1), strikeR: edge(2), throw: edge(3), favor: edge(4), trap: edge(5), cam: false };
+    this.inCnt.set(peer, [+i[2] || 0, +i[3] || 0, +i[4] || 0, +i[5] || 0, +i[6] || 0, +i[7] || 0]); return out;
   }
   tick(dt) {
     const g = this.g;
     if (g.mode === 'host') {
       this.sendT -= dt; if (this.sendT > 0) return; this.sendT = this.rate();
-      const st = { ph: g.phase, cd: q2(g.cd), tm: q2(g.raceTime), r: g.racers.map(r => [q2(r.x), q2(r.z), q2(r.h), q2(r.speed), q2(r.lat), q2(r.steer), Math.round(r.health), Math.round(r.stamina), q2(r.prog), r.whipT > 0 ? 1 : 0, q2(r.throttle), r.pila, r.throwT > 0 ? 1 : 0, Math.round(r.fav)]), j: g.javelins.state() };
+      const st = { ph: g.phase, cd: q2(g.cd), tm: q2(g.raceTime), r: g.racers.map(r => [q2(r.x), q2(r.z), q2(r.h), q2(r.speed), q2(r.lat), q2(r.steer), Math.round(r.health), Math.round(r.stamina), q2(r.prog), r.whipT > 0 ? 1 : 0, q2(r.throttle), r.pila, r.throwT > 0 ? 1 : 0, Math.round(r.fav), r.traps, Math.round(r.draftT * 20), r.sling > 0 ? 1 : 0, Math.round(r.draft * 20)]), j: g.javelins.state() };
       this.setPres({ st, ev: this.evs });
     } else if (g.mode === 'client') {
       const inp = g.input.read(0, [0, 1]);
       if (inp.cam) g.views[0]?.rig.cycle();
       const me = g.views[0]?.r; if (me?.crashed) g.specInput(me, inp);
-      if (inp.whip) this.cnt.w++; if (inp.strikeL) this.cnt.l++; if (inp.strikeR) this.cnt.r++; if (inp.throw) this.cnt.j++; if (inp.favor) this.cnt.f++;
+      if (inp.whip) this.cnt.w++; if (inp.strikeL) this.cnt.l++; if (inp.strikeR) this.cnt.r++; if (inp.throw) this.cnt.j++; if (inp.favor) this.cnt.f++; if (inp.trap) this.cnt.t++;
       this.sendT -= dt; if (this.sendT > 0) return; this.sendT = this.rate();
-      const v = [q2(inp.throttle), q2(inp.steer), this.cnt.w, this.cnt.l, this.cnt.r, this.cnt.j, this.cnt.f];
+      const v = [q2(inp.throttle), q2(inp.steer), this.cnt.w, this.cnt.l, this.cnt.r, this.cnt.j, this.cnt.f, this.cnt.t];
       if (JSON.stringify(v) !== JSON.stringify(this.pres.inp)) this.setPres({ inp: v });
     }
   }
@@ -5134,6 +5452,7 @@ class Net {
       r.x = lerp(a[0], c[0], k); r.z = lerp(a[1], c[1], k); r.h = a[2] + wrapA(c[2] - a[2]) * k;
       r.speed = lerp(a[3], c[3], k); r.lat = c[4]; r.steer = c[5]; r.health = c[6]; r.stamina = c[7];
       if (c[9] && r.whipT <= 0) r.whipT = 0.45; r.throttle = c[10]; r.pila = c[11]; if (c[12] && r.throwT <= 0) r.throwT = 0.5; r.fav = c[13] || 0;
+      r.traps = c[14] ?? r.traps; r.draftT = (c[15] || 0) / 20; r.sling = c[16] ? 1 : 0; r.draft = (c[17] || 0) / 20;
       r.vx = Math.sin(r.h) * r.speed; r.vz = Math.cos(r.h) * r.speed;
       r.prog = c[8]; const tc = trackCoord(r.x, r.z); r.s = tc.s; r.off = tc.off;
       r.lap = Math.floor((r.prog - S_LINE) / LAP) + 1; r.sync();
@@ -5219,17 +5538,25 @@ class CamRig {
       r.driver.head.getWorldPosition(_a);
       const fx = Math.sin(r.h), fz = Math.cos(r.h);
       cam.position.set(_a.x + fx * 0.2, _a.y + 0.06, _a.z + fz * 0.2);
-      this.look.set(_a.x + fx * 20, 1.4, _a.z + fz * 20); fov = 70 + r.speed * 0.4;
+      this.look.set(_a.x + fx * 20, 1.4, _a.z + fz * 20); fov = 70 + r.speed * 0.4 + (r.boost > 0 ? 4 : 0) + (r.sling > 0 ? 5 : 0);
       this.pos.copy(cam.position);
     } else {
-      const fx = Math.sin(r.h), fz = Math.cos(r.h), back = (r.P.halfW > 2 ? 10 : 8.6) + r.speed * 0.06;
+      // poursuite : la caméra suit la direction réelle du char quand il glisse et regarde vers l'intérieur du virage
+      const vh = r.speed > 3 ? Math.atan2(r.vx, r.vz) : r.h, ch = r.h + wrapA(vh - r.h) * 0.35;
+      const fx = Math.sin(ch), fz = Math.cos(ch), back = (r.P.halfW > 2 ? 10 : 8.6) + r.speed * 0.06;
+      const hx = Math.sin(r.h), hz = Math.cos(r.h), la = (r.steer || 0) * 1.6, sp = r.speed / r.P.maxV;
       _a.set(r.x - fx * back, 3.4 + r.speed * 0.02, r.z - fz * back);
       this.pos.lerp(_a, k);
-      this.look.lerp(_b.set(r.x + fx * 6, 1.4, r.z + fz * 6), 1 - Math.exp(-dt * 9));
-      cam.position.copy(this.pos); fov = 60 + r.speed * 0.55;
+      this.look.lerp(_b.set(r.x + hx * 6 - hz * la, 1.4, r.z + hz * 6 + hx * la), 1 - Math.exp(-dt * 9));
+      cam.position.copy(this.pos);
+      fov = 60 + r.speed * 0.55 + (r.boost > 0 ? 5 : 0) + (r.sling > 0 ? 6 : 0) + (r.draft || 0) * 3;
+      // vibrations de la caisse à grande vitesse
+      if (sp > 0.55) cam.position.y += (Math.sin(game.time * 31 + r.idx) * 0.018 + Math.sin(game.time * 47) * 0.01) * sp;
+      this.roll = lerp(this.roll || 0, clamp(-(r.steer || 0) * sp * 0.05 - (r.lat || 0) * 0.006, -0.07, 0.07), 1 - Math.exp(-dt * 4));
     }
     if (this.shake > 0.01) { cam.position.x += rnd(-1, 1) * this.shake * 0.25; cam.position.y += rnd(-1, 1) * this.shake * 0.25; this.shake *= Math.exp(-dt * 6); }
     cam.lookAt(this.look);
+    if (mode === 0 && r && !r.crashed) cam.rotateZ(this.roll || 0); else this.roll = 0; // léger roulis dans les virages
     this.fov = lerp(this.fov, fov, 1 - Math.exp(-dt * 4));
     if (Math.abs(cam.fov - this.fov) > 0.05) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
   }
@@ -5242,10 +5569,10 @@ class Hud {
   constructor(r, n) {
     this.r = r; const el = this.el = document.createElement('div'); el.className = 'hud';
     const N = r.game.racers.length, fk = (settings.binds[r.slot] || settings.binds[0]).favor || 'KeyG';
-    el.innerHTML = `<div class="red"></div><div class="box tl"><div class="sm">Position</div><div class="big"><span class="pos">I</span><span class="sm"> / ${roman(N)}</span></div></div>
-      <div class="box tr"><div class="sm">Tour</div><div class="big lap">I/III</div><div class="sm time">0:00.0</div><div class="gh"></div></div>
-      <div class="box bl"><div><span class="big spd" style="font-size:26px">0</span> <span class="sm">km/h</span> <span class="pila"></span></div>
-        <div class="sm">Endurance</div><div class="bar st"><u></u></div><div class="sm">Char</div><div class="bar hp"><u></u></div>
+    el.innerHTML = `<div class="wind"></div><div class="red"></div><div class="box tl"><div class="sm">Position</div><div class="big"><span class="pos">I</span><span class="sm"> / ${roman(N)}</span></div></div>
+      <div class="box tr"><div class="sm">${r.game.kind === 'tuto' ? 'Leçon' : 'Tour'}</div><div class="big lap">I/III</div><div class="sm time">0:00.0</div><div class="gh"></div></div>
+      <div class="box bl"><div><span class="big spd" style="font-size:26px">0</span> <span class="sm">km/h</span></div><div class="arms"><span class="pila"></span><span class="trp"></span></div>
+        <div class="sm">Endurance</div><div class="bar st"><u></u></div><div class="sm">Char</div><div class="bar hp"><u></u></div><div class="asp"><div class="sm">Aspiration</div><div class="bar dr"><u></u></div></div>
         <div class="sm">Faveur de la foule <span class="fvk">· ${r.slot > 1 ? 'B manette' : fk.replace(/^Key/, '').replace('Numpad', 'Pav.')} : libérer !</span></div><div class="bar fv"><u></u></div></div>
       <div class="box br"><canvas width="340" height="160"></canvas></div>
       <div class="msg"></div><div class="pops"></div><div class="say"></div><div class="help"></div><div class="spec"></div><div class="bet"></div>`;
@@ -5254,10 +5581,11 @@ class Hud {
     this.pos = q('.pos'); this.lap = q('.lap'); this.time = q('.time'); this.spd = q('.spd'); this.st = q('.st u'); this.hp = q('.hp u'); this.msgEl = q('.msg'); this.help = q('.help'); this.pilaEl = q('.pila'); this.red = q('.red'); this.specEl = q('.spec'); this.specKey = '';
     this.fvBar = q('.fv'); this.fv = q('.fv u'); this.fvk = q('.fvk'); this.popsEl = q('.pops'); this.sayEl = q('.say'); this.ghEl = q('.gh'); this.betEl = q('.bet'); this.sayT = 0; this.ghT = 0; this.betKey = '';
     this.cv = q('canvas'); this.ctx = this.cv.getContext('2d'); this.msgT = 0; this.helpT = 10; this.hurt = 0;
+    this.trpEl = q('.trp'); this.asp = q('.asp'); this.aspT = q('.asp .sm'); this.dr = q('.dr u'); this.wind = q('.wind'); this.dk = -2; this.wv = 0; this.wT = 0;
     const s = r.slot, kb = settings.binds[s] || {};
     const nm = c => ({ ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Espace', Enter: 'Entrée', ShiftRight: 'Maj droite' })[c] || (c || '').replace(/^Key|^Digit/, '').replace('Numpad', 'Pav.');
-    this.help.textContent = s === 0 && n === 1 ? 'ZQSD/WASD · Espace fouet · F pilum · A/E coups · G faveur · C caméra · P photo · Échap pause'
-      : s <= 1 ? `${s === 0 && kb.up === 'KeyW' ? 'ZQSD/WASD' : nm(kb.up) + nm(kb.left) + nm(kb.down) + nm(kb.right)} conduire · ${nm(kb.whip)} fouet · ${nm(kb.throw)} pilum · ${nm(kb.strikeL)}/${nm(kb.strikeR)} coups · ${nm(kb.cam)} caméra` : 'Manette : gâchettes, stick, A fouet, X pilum, LB/RB coups, Y caméra';
+    this.help.textContent = s === 0 && n === 1 ? 'ZQSD/WASD · Espace fouet · F pilum · X chausse-trapes · A/E coups · G faveur · C caméra · Échap pause'
+      : s <= 1 ? `${s === 0 && kb.up === 'KeyW' ? 'ZQSD/WASD' : nm(kb.up) + nm(kb.left) + nm(kb.down) + nm(kb.right)} conduire · ${nm(kb.whip)} fouet · ${nm(kb.throw)} pilum · ${nm(kb.trap)} trapes · ${nm(kb.strikeL)}/${nm(kb.strikeR)} coups · ${nm(kb.cam)} caméra` : 'Manette : gâchettes, stick, A fouet, X pilum, croix ▼ trapes, LB/RB coups, Y caméra';
     this.bg = document.createElement('canvas'); this.bg.width = 340; this.bg.height = 160; const b = this.bg.getContext('2d');
     // mini-carte : tracé générique, à l'échelle en conservant les proportions
     const [x0, z0, x1, z1] = TR.bb, sc = Math.min(330 / (x1 - x0), 150 / (z1 - z0));
@@ -5299,10 +5627,18 @@ class Hud {
       else if (bk) this.betEl.textContent = `B : parier ${game.stake()} deniers sur ${r.name} · cote ${game.odds(r).toFixed(1).replace('.', ',')}`;
     }
     this.pos.textContent = roman(r.place || 1);
-    this.lap.textContent = roman(clamp(r.lap, 1, game.laps)) + '/' + roman(game.laps);
+    this.lap.textContent = game.tuto ? roman(Math.max(1, game.tuto.i + 1)) + '/' + roman(game.tuto.N) : roman(clamp(r.lap, 1, game.laps)) + '/' + roman(game.laps);
     this.time.textContent = fmtTime(r.finished ? r.finishTime : game.raceTime);
     this.spd.textContent = Math.round(r.speed * 3.6);
-    this.pilaEl.textContent = 'Pila ' + (r.pila ? roman(r.pila) : '—');
+    this.pilaEl.textContent = 'Pila ' + (r.pila ? roman(r.pila) : '—'); this.trpEl.textContent = game.rules.noWeapons ? '' : ' · Trapes ' + (r.traps ? roman(r.traps) : '—');
+    // aspiration et élan
+    const dk = r.crashed ? -1 : r.sling > 0 ? 2 : r.draftT > 0.02 ? (r.draftT >= 0.75 ? 1 : 0) : -1;
+    if (dk !== this.dk) { this.dk = dk; this.asp.style.display = dk < 0 ? 'none' : 'block'; this.aspT.textContent = dk === 2 ? 'Élan !' : dk === 1 ? 'Aspiration · déboîtez !' : 'Aspiration'; this.asp.classList.toggle('full', dk >= 1); }
+    if (dk >= 0) this.dr.style.width = (r.sling > 0 ? 100 : r.draftT * 100) + '%';
+    // lignes de vent : grande vitesse, aspiration, élan
+    const wv = r === me && !r.crashed && game.inRace ? clamp((r.speed / r.P.maxV - 0.8) / 0.25, 0, 1) * 0.3 + (r.draft || 0) * 0.3 + (r.sling > 0 ? 0.45 : 0) + (r.boost > 0 ? 0.12 : 0) : 0;
+    if (Math.abs(wv - this.wv) > 0.02) { this.wv = wv; this.wind.style.opacity = Math.min(0.8, wv).toFixed(2); }
+    if (wv > 0.02 && (this.wT -= dt) <= 0) { this.wT = 0.05; this.wind.style.transform = `rotate(${(Math.random() * 6).toFixed(2)}deg) scale(${(1 + Math.random() * 0.04).toFixed(3)})`; }
     this.st.style.width = clamp(r.stamina, 0, 100) + '%'; this.hp.style.width = clamp(r.health, 0, 100) + '%';
     const fv = clamp(r.fav || 0, 0, 100), full = fv >= 100 && !r.crashed && !r.finished;
     this.fv.style.width = fv + '%'; if (full !== this.fvFull) { this.fvFull = full; this.fvBar.classList.toggle('full', full); this.fvk.classList.toggle('on', full && r === me); }
@@ -5313,6 +5649,12 @@ class Hud {
     this.hurt = Math.max(0, this.hurt - dt * 1.5);
     this.red.style.boxShadow = `inset 0 0 ${80 + this.hurt * 80}px rgba(150,0,0,${r !== me ? 0 : Math.min(0.75, this.hurt * 0.6 + (r.health < 35 && !r.crashed ? 0.25 : 0))})`;
     const c = this.ctx; c.clearRect(0, 0, 340, 160); c.drawImage(this.bg, 0, 0);
+    // pièges sur la mini-carte : obstacles (points), chausse-trapes (croix rouges)
+    const HZ = game.hazards;
+    if (HZ.list.length || HZ.traps.length) {
+      c.fillStyle = '#4a2412'; for (const h of HZ.list) if (h.alive && h.k !== 'soft') { const [u, v] = this.map(h.x, h.z); c.fillRect(u - 2, v - 2, 4, 4); }
+      c.strokeStyle = '#d8382a'; c.lineWidth = 2.5; for (const tp of HZ.traps) { const [u, v] = this.map(tp.x, tp.z); c.beginPath(); c.moveTo(u - 4, v - 4); c.lineTo(u + 4, v + 4); c.moveTo(u + 4, v - 4); c.lineTo(u - 4, v + 4); c.stroke(); }
+    }
     for (const o of game.racers) {
       const [u, v] = this.map(o.x, o.z);
       const big = o === me || o === r;
@@ -5630,7 +5972,7 @@ function dailySetup() {
   const f = PROF.d.faction, names = [...AI_NAMES];
   const racers = [0, 1, 2, 3, 4, 5].filter(t => t !== f).map(t => ({ team: t, type: R() < 0.5 ? 'biga' : 'quadriga', name: names.splice((R() * names.length) | 0, 1)[0], ctrl: 'ai', speed: DIFF[diff].speed * (0.97 + R() * 0.05), coats: [0, 1, 2, 3].map(() => pick(COAT_KEYS)) }));
   racers.splice((R() * 6) | 0, 0, { team: f, type, name: PROF.name(), ctrl: 'local', slot: 0, pid: PROF.srv?.id });
-  return { mode: 'solo', kind: 'daily', laps, diff, map, racers, ctx: { day } };
+  return { mode: 'solo', kind: 'daily', laps, diff, map, racers, ctx: { day }, hz: ((R() * 1e9) | 0) || 1 };
 }
 // ---------- Ludi de la semaine : règles spéciales ----------
 function ludiSetup() {
@@ -5640,6 +5982,105 @@ function ludiSetup() {
   racers.push({ team: f, type: L.type || settings.players[0].type, name: PROF.name(), ctrl: 'local', slot: 0, pid: PROF.srv?.id });
   racers.sort(() => Math.random() - 0.5);
   return { mode: 'solo', kind: 'ludi', laps: L.laps, diff: L.diff, map: L.map, racers, rules: L.rules || {}, ctx: { week: weekKey(), key: L.key } };
+}
+// ---------- Entraînement guidé : onze leçons avec Magister, l'instructeur ----------
+const keyNm = c => ({ ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Space: 'Espace', Enter: 'Entrée', ShiftRight: 'Maj droite', NumpadEnter: 'Entrée pavé' })[c] || (c || '?').replace(/^Key|^Digit/, '').replace('Numpad', 'Pavé ');
+function tutoSetup() {
+  const f = PROF.d.faction;
+  return { mode: 'solo', kind: 'tuto', laps: 25, diff: 0, map: 'maximus', hz: 0, rules: { tuto: true, dmg: 0.3 },
+    racers: [{ team: f, type: 'biga', name: PROF.name(), ctrl: 'local', slot: 0 }, { team: (f + 3) % 6, type: 'biga', name: 'Magister', ctrl: 'ai', speed: 1 }] };
+}
+class Tutorial {
+  constructor(g) {
+    this.g = g; this.i = -1; this.t = 0; this.wait = 0; this.herd = 60; this.lock = null; this.follow = false;
+    this.el = $('tuto'); this.el.classList.remove('hide'); this.el.classList.remove('ok');
+    this.tip = this.el.querySelector('.tip'); this.bar = this.el.querySelector('.tb u');
+    const pad = !!g.input.pads()[0], touch = !pad && matchMedia('(pointer:coarse)').matches, b = settings.binds[0], AZ = { KeyW: 'Z / W', KeyA: 'Q / A', KeyQ: 'A / Q' };
+    const TOUCH = { up: '▲', down: '■', left: '◀', right: '▶', whip: '⚡', throw: '↗', trap: '✶', favor: '★', strikeL: '⚔◀', strikeR: '▶⚔' };
+    const K = (a, p) => `<kbd>${pad ? p : touch ? TOUCH[a] : AZ[b[a]] || keyNm(b[a])}</kbd>`;
+    this.el.querySelector('.tskip').onclick = e => { e.stopPropagation(); this.skip(); };
+    const me = () => g.player;
+    this.steps = [
+      { t: 'Lancer l’attelage', x: `Maintenez ${K('up', 'RT')} pour accélérer : les chevaux passent du pas au trot, puis au galop.`,
+        on: () => { this.herd = 60; }, p: () => me().speed / 14, ok: () => me().speed > 14 },
+      { t: 'Diriger', x: `Tournez avec ${K('left', 'stick ◀')} et ${K('right', 'stick ▶')}. Restez au milieu de la piste jusqu’au virage.`,
+        on: () => { this.p0 = me().prog; }, p: () => (me().prog - this.p0) / 120, ok: () => me().prog - this.p0 > 120 || (me().prog - this.p0 > 30 && Math.abs(trK(me().s + 25)) > 1 / 110) },
+      { t: 'Contourner la borne', x: `Avant le virage, freinez avec ${K('down', 'LT')}, puis serrez la borne au plus près sans toucher le mur.`,
+        on: () => { this.p0 = me().prog; this.inC = 0; }, tip: [16, 'Astuce : relâchez l’accélérateur et freinez un peu avant d’entrer dans le virage.'],
+        ok: dt => { const k = Math.abs(trK(me().s)); if (k > 1 / 110) this.inC += dt; return (this.inC > 0.8 && k < 1 / 300) || me().prog - this.p0 > 450; } },
+      { t: 'Le fouet', x: `En ligne droite, donnez un coup de fouet avec ${K('whip', 'A')} : les chevaux accélèrent, mais l’endurance (barre jaune) baisse. Elle se recharge seule.`,
+        ev: (k, a) => k === 'whip' && a === me() && me().boost > 0 },
+      { t: 'Le dérapage', x: `À pleine vitesse, freinez (${K('down', 'LT')}) en braquant fort : l’arrière du char glisse. Relâchez le frein pour sortir avec un élan.`,
+        on: () => { this.acc = 0; }, tip: [18, 'Astuce : accélérez à fond, puis, juste avant un virage, freinez en tournant.'],
+        p: () => this.acc / 0.5, ok: dt => { if (me().drift > 0.7) this.acc += dt; return this.acc > 0.5; }, ev: (k, a) => k === 'driftout' && a === me() },
+      { t: 'L’aspiration', x: `Magister passe devant. Placez-vous juste derrière lui : la jauge bleue d’aspiration se remplit. Quand elle est pleine, déboîtez pour prendre un élan.`,
+        on: () => { this.place(14, me().off); this.lock = me().off; this.herd = 9; }, p: () => me().draftT, ev: (k, a) => k === 'sling' && a === me(),
+        tip: [20, 'Astuce : restez dans ses roues quelques secondes, puis tournez pour le dépasser.'] },
+      { t: 'Le coup de faux', x: `Rangez-vous à côté de Magister et frappez du côté où il se trouve : ${K('strikeL', 'LB')} à gauche, ${K('strikeR', 'RB')} à droite.`,
+        on: () => { const o = me().off + (me().off > (TR.lo + TR.hi) / 2 ? -3.4 : 3.4); this.place(1.5, o); this.lock = o; this.herd = 0.5; },
+        tip: [20, 'Astuce : collez-vous à lui, puis frappez du côté où il roule.'],
+        ev: (k, a, b, c) => k === 'hit' && a === me() && b === this.mag && c === 'faux' },
+      { t: 'Le pilum', x: `Magister a pris de l’avance. Lancez un pilum avec ${K('throw', 'X')} : il vise tout seul l’adversaire devant vous.`,
+        on: () => { this.place(22, me().off); this.herd = 20; me().pila = MAX_PILA; this.t2 = 0; },
+        ok: dt => { if (me().pila === 0 && (this.t2 += dt) > 2.5) { me().pila = MAX_PILA; this.t2 = 0; this.tipNow('Raté ! Lancez quand il est bien devant vous.'); } return false; },
+        ev: (k, a, b, c) => k === 'hit' && a === me() && b === this.mag && c === 'pilum' },
+      { t: 'Les chausse-trapes', x: `Magister vous suit de près. Lâchez des chausse-trapes avec ${K('trap', 'croix ▼')} : elles blessent les chevaux qui passent dessus.`,
+        on: () => { this.place(-11, me().off); this.follow = true; this.herd = -9; me().traps = MAX_TRAPS; this.t2 = 0; },
+        ok: dt => { if (me().traps === 0 && (this.t2 += dt) > 4) { me().traps = MAX_TRAPS; this.t2 = 0; this.tipNow('Manqué ! Lâchez-les quand il est juste dans votre sillage.'); } return false; },
+        ev: (k, a, b) => k === 'trap' && a === me() && b === this.mag },
+      { t: 'Les pièges de la piste', x: `Attention devant : sable meuble (il freine), amphores (leur huile fait glisser) et pierres (elles secouent le char). Évitez-les !`,
+        on: () => { this.herd = -70; this.p0 = me().prog; g.hazards.lesson(me()); }, p: () => (me().prog - this.p0) / 190, ok: () => me().prog - this.p0 > 190 },
+      { t: 'La faveur de la foule', x: `Frôler la borne, dépasser, déraper : la foule adore le spectacle et sa faveur se remplit. Elle est pleine : libérez-la avec ${K('favor', 'B')} !`,
+        on: () => { me().fav = 100; this.herd = 60; }, ev: (k, a) => k === 'unleash' && a === me() },
+      { t: 'Vous êtes prêt !', x: `Bravo, aurige ! Vous savez conduire, déraper, prendre l’aspiration, vous battre et éviter les pièges. L’arène vous attend.`, last: true,
+        on: () => { this.t2 = 0; const D = PROF.d; if (!D.tuto) { D.tuto = 1; D.deniers += 50; this.tipNow('+50 deniers pour votre premier entraînement.'); } PROF.save(); }, ok: dt => (this.t2 += dt) > 6 },
+    ];
+    // Magister part de la stalle la plus éloignée : il ne barre pas la route du joueur qui rejoint le milieu de la piste
+    if (this.mag) this.mag.reset(5);
+    this.N = this.steps.length; this.next();
+  }
+  get mag() { return this.g.racers.find(r => r.ctrl === 'ai'); }
+  // place Magister à ds mètres du joueur, sur le couloir off
+  place(ds, off) {
+    const o = this.mag, me = this.g.player; if (!o || o.crashed) return;
+    off = clamp(off, TR.lo + o.P.halfW + 0.8, TR.hi - o.P.halfW - 0.8);
+    const s = me.s + ds, p = trPt(s, off), q = trPt(s + 1, off);
+    o.x = p.x; o.z = p.z; o.h = Math.atan2(q.x - p.x, q.z - p.z); o.speed = Math.max(me.speed, 8); o.vx = Math.sin(o.h) * o.speed; o.vz = Math.cos(o.h) * o.speed; o.lat = 0; o.steer = 0;
+    o.s = ((s % LAP) + LAP) % LAP; o.off = off; o.prog = me.prog + ds; o.prevProg = o.prog; o.lap = Math.floor((o.prog - S_LINE) / LAP) + 1; o.ai.lane = off; o.ai.target = off; o.sync();
+  }
+  next() {
+    this.i++; const s = this.steps[this.i]; if (!s) { this.finish(); return; }
+    this.t = 0; this.wait = 0; this.tipShown = false; this.lock = TR.hi - 3.5; this.follow = false; this.el.classList.remove('ok'); // hors de ses leçons, Magister reste à l'extérieur
+    this.el.querySelector('.tn').textContent = roman(this.i + 1) + ' / ' + roman(this.N);
+    this.el.querySelector('.tt').textContent = s.t; this.el.querySelector('.tx').innerHTML = s.x; this.tip.textContent = ''; this.bar.style.width = '0%';
+    this.bar.parentElement.style.display = s.p ? '' : 'none';
+    s.on?.();
+  }
+  pass() { this.wait = 1.4; this.el.classList.add('ok'); this.bar.style.width = '100%'; this.g.sound.chime(); }
+  skip() { if (this.wait > 0 || this.done) return; if (this.steps[this.i]?.last) this.finish(); else this.next(); }
+  tipNow(t) { this.tip.textContent = t; }
+  event(k, a, b, c) {
+    const s = this.steps[this.i]; if (!s || this.wait > 0 || this.done) return;
+    if (k === 'dmg' && a === this.g.player && b === 'mur' && this.i === 2) this.tipNow('Aïe, le mur ! Freinez plus tôt avant la borne.');
+    if (s.ev?.(k, a, b, c)) this.pass();
+  }
+  update(dt) {
+    const g = this.g, me = g.player, s = this.steps[this.i]; if (!me || !s || this.done) return;
+    this.t += dt;
+    const o = this.mag;
+    if (o && !o.crashed) {
+      if (this.herd != null) o.speedMul = clamp(0.95 + (this.herd - (o.prog - me.prog)) * 0.025, 0.5, 1.18);
+      o.ai.force = this.follow ? me.off : this.lock;
+      if (o.health < 40) o.health = 100; // Magister se répare entre deux leçons
+    }
+    if (me.health < 40) me.health = Math.min(100, me.health + dt * 10);
+    if (this.wait > 0) { this.wait -= dt; if (this.wait <= 0) this.next(); return; }
+    if (s.tip && this.t > s.tip[0] && !this.tipShown) { this.tipShown = true; this.tipNow(s.tip[1]); }
+    if (s.ok?.(dt)) { if (s.last) { this.finish(); return; } this.pass(); }
+    if (s.p && !(this.wait > 0)) this.bar.style.width = clamp(s.p(), 0, 1) * 100 + '%';
+  }
+  finish() { if (this.done) return; this.done = true; this.dispose(); this.g.toMenu(); }
+  dispose() { this.el.classList.add('hide'); }
 }
 // ---------- Fantômes ----------
 const ghostKey = (map, laps, day) => 'auriga-ghost:' + map + ':' + laps + ':' + (day || '*');
@@ -5926,6 +6367,7 @@ Object.assign(ui, {
       + `<span class="meta"><span>${T.name}</span><span class="money">${D.deniers} deniers</span>${sv ? `<span>${rankOf(sv.rating)} · ${sv.rating}</span>` : ''}<span>Division ${TIERS[c.tier].name}</span></span>`;
     if (!$('tCareer')) return;
     const badge = (go, txt, done) => { const t = document.querySelector(`.tile[data-go="${go}"] b`); if (!t) return; let b = t.querySelector('.badge'); if (!txt) { b?.remove(); return; } if (!b) { b = document.createElement('span'); b.className = 'badge'; t.append(b); } b.textContent = txt; b.classList.toggle('done', !!done); };
+    badge('tuto', PROF.d.tuto ? 'Fait' : 'Nouveau ?', !!PROF.d.tuto);
     $('tCareer').textContent = `Division ${TIERS[c.tier].name} · course ${roman(c.race + 1)} sur III · saison ${roman(c.season)}${c.titles ? ' · ' + c.titles + ' titre(s)' : ''}`;
     const dd = D.daily.day === utcDay() && D.daily.paid, L = ludiNow(), ld = D.ludi.week === weekKey() && D.ludi.paid;
     $('tDaily').textContent = dd ? 'Prime touchée · meilleur temps ' + (D.daily.best ? fmtTime(D.daily.best) : '—') : 'Mêmes conditions pour tous, prime de C deniers';
@@ -6174,7 +6616,7 @@ class Game {
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
     this.scene.add(sun, sun.target);
     this.dust = new Dust(this.scene); this.petals = new Petals(this.scene); this.marks = new Marks(this.scene); this.puddles = new Puddles(this.scene); this.rain = new Rain(this.scene);
-    this.javelins = new Javelins(this); this.fx = new FX(this);
+    this.javelins = new Javelins(this); this.fx = new FX(this); this.hazards = new Hazards(this);
     this.sound = new Sound(); this.input = new InputManager(); this.net = new Net(this);
     this.racers = []; this.views = []; this.debris = []; this.obstacles = []; this.loose = [];
     this.replays = new Replay(this); this.replay = null; this.photo = null; this.rules = {}; this.kind = 'demo'; this.ctx = {}; this.ghost = null; this.rec = null; this.player = null;
@@ -6333,6 +6775,10 @@ class Game {
       if (r.ctrl === 'ai') r.speedMul = this.mode === 'demo' ? rnd(0.92, 1.0) : (cfg.speed ?? DIFF[setup.diff].speed * rnd(0.97, 1.02));
       return r;
     });
+    // entraînement : Magister ne frappe pas, ne lance rien et ne commet pas d'erreur
+    if (this.kind === 'tuto') for (const r of this.racers) if (r.ctrl === 'ai') Object.assign(r.ai.d, { aggr: 0, jav: 0, whip: 0, trap: 0, draft: 0, err: 0 });
+    // élastique léger de l'IA (Novice et Aurige, hors ligne) : voir rubberTick()
+    this.rubber = (this.mode === 'solo' || this.mode === 'local') && !['daily', 'tuto'].includes(this.kind) && setup.diff < 2 ? (setup.diff === 0 ? 0.035 : 0.021) : 0;
     this.track.reset();
     // crépuscule : flambeaux ajoutés si l'arène n'en a pas ; sinon on revient à l'éclairage de l'arène
     this.prog0 = Math.max(...this.racers.map(r => r.prog));
@@ -6340,6 +6786,9 @@ class Game {
     if (this.rules.dusk) this.track.ensureTorches();
     if (this.rules.dusk || this.lit) { this.duskK = 0; this.lastEnvK = -1; this.applyLight(0); this.lit = !!this.rules.dusk; }
     if (this.map.puddles) for (let i = 0; i < 16; i++) { const s = rnd(40, LAP - 30), p = trPt(s, rnd(TR.lo + 2, TR.hi - 2)); this.puddles.add(p.x, p.z, rnd(1.0, 2.2), 'water', Infinity); }
+    // pièges de la piste : tirés d'une graine (la même pour tous en ligne, et pour la course du jour)
+    this.hz = setup.hz ?? (this.kind === 'tuto' || settings.hazards === false || this.rules.noTraps ? 0 : ((Math.random() * 1e9) | 0) || 1);
+    this.hazards.setup(this.hz);
     this.phase = 'countdown'; this.cd = this.mode === 'demo' ? 1.2 : 4.6; this.raceTime = 0; this.endT = 0; this.cdShown = 0;
     const locals = this.racers.filter(r => r.slot >= 0 && (r.ctrl === 'local' || this.mode === 'client')).sort((a, b) => a.slot - b.slot);
     for (const r of locals) r.audible = locals.length === 1 ? 2 : 1;
@@ -6351,13 +6800,14 @@ class Game {
     this.player = this.mode === 'demo' ? null : (this.views[0]?.r || null);
     // fantôme à battre, et enregistrement de sa propre course (solo, un seul joueur)
     this.ghost = setup.ghost?.data ? new Ghost(this, setup.ghost) : null;
-    this.rec = this.mode === 'solo' && n === 1 ? { r: locals[0], a: new Int16Array(4000), n: 0 } : null;
+    this.rec = this.mode === 'solo' && n === 1 && this.kind !== 'tuto' ? { r: locals[0], a: new Int16Array(4000), n: 0 } : null;
     if (this.mode !== 'demo') {
       ui.hideMenu(); $('podium').classList.add('hide');
       $('touch').classList.toggle('hide', !(matchMedia('(pointer:coarse)').matches && n === 1));
       this.sound.init(); this.sound.music(false); this.sound.ebroue(0.6); this.sound.ebroue(2.4);
-      if ((this.mode === 'solo' || this.mode === 'local') && settings.parade !== false) this.paradeStart();
+      if ((this.mode === 'solo' || this.mode === 'local') && settings.parade !== false && this.kind !== 'tuto') this.paradeStart();
     }
+    this.tuto = this.kind === 'tuto' && this.player ? new Tutorial(this) : null;
   }
   // ---------- Atelier : vitrine d'un seul char, caméra orbitale ----------
   showroom(look, type) {
@@ -6397,7 +6847,7 @@ class Game {
     for (const l of this.loose) this.scene.remove(l.g);
     for (const v of this.views) v.hud?.remove();
     this.racers = []; this.debris = []; this.loose = []; this.obstacles = []; this.views = [];
-    this.marks.clear(); this.dust.clear(); this.petals.clear(); this.parade = null; $('parade').classList.add('hide'); $('paradeSkip').classList.add('hide'); $('huds').classList.remove('off'); this.fx.clear(); this.puddles.clear(); this.javelins.clear(); $('cd').textContent = ''; $('touch').classList.add('hide');
+    this.marks.clear(); this.dust.clear(); this.petals.clear(); this.parade = null; $('parade').classList.add('hide'); $('paradeSkip').classList.add('hide'); $('huds').classList.remove('off'); this.fx.clear(); this.puddles.clear(); this.javelins.clear(); this.hazards.clear(); this.tuto?.dispose(); this.tuto = null; $('cd').textContent = ''; $('touch').classList.add('hide');
   }
   toMenu() {
     this.paused = false; $('pause').classList.add('hide'); $('podium').classList.add('hide');
@@ -6408,7 +6858,7 @@ class Game {
   // ---------- Événements ----------
   netEv(e) { this.net.ev(e); }
   hudFor(r, t, d) { if (!r) return; for (const v of this.views) if (v.r === r && v.hud) v.hud.flash(t, d); if (this.mode === 'host' && r.ctrl === 'remote') this.netEv(['h', r.idx, t]); }
-  hurtFlash(r, n) { for (const v of this.views) if (v.r === r && v.hud) v.hud.hurt = Math.min(1.2, v.hud.hurt + n / 25); if (this.mode === 'host' && r.ctrl === 'remote' && n >= 4) this.netEv(['x', r.idx, Math.round(n)]); }
+  hurtFlash(r, n) { for (const v of this.views) if (v.r === r && v.hud) v.hud.hurt = Math.min(1.2, v.hud.hurt + n / 25); if (this.mode === 'host' && r.ctrl === 'remote' && n >= 4) this.netEv(['x', r.idx, Math.round(n)]); if (n >= 4) this.rumble(r, Math.min(1, n / 14), 0.45, 200); }
   bleed(r, n, at) {
     const fx = Math.sin(r.h), fz = Math.cos(r.h), rx = -fz, rz = fx;
     const bx = at ? at.x : r.x - fx * 0.5, bz = at ? at.z : r.z - fz * 0.5, side = rnd(-0.8, 0.8);
@@ -6430,9 +6880,10 @@ class Game {
   unleash(r) {
     r.fav = 0; r.favUses++; r.stamina = 100; r.health = Math.min(100, r.health + 15); r.pila = Math.min(MAX_PILA, r.pila + 1); r.boost = Math.max(r.boost, 2.5);
     this.excite = 1.5; this.sound.roar(); this.netEv(['u', r.idx]); this.cheer(r.x, r.z, 1.2, 40);
-    this.hudFor(r, 'La foule t’acclame !', 2);
+    this.hudFor(r, 'La foule t’acclame !', 2); this.tuto?.event('unleash', r);
   }
   onHit(by, v, n, why) {
+    this.tuto?.event('hit', by, v, why);
     if (v.rival && by === this.player) { v.rival.grudge = Math.min(100, v.rival.grudge + (why === 'faux' || why === 'pilum' ? 10 : 4)); if (Math.random() < 0.35) this.taunt(v, 'hit'); }
   }
   // provocations des rivaux nommés (carrière)
@@ -6521,7 +6972,7 @@ class Game {
     try { const a = document.createElement('a'); a.href = this.renderer.domElement.toDataURL('image/png'); a.download = 'auriga-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.png'; document.body.append(a); a.click(); a.remove(); } catch (e) { console.warn(e); }
   }
   onWhip(r) {
-    this.netEv(['w', r.idx]);
+    this.netEv(['w', r.idx]); this.tuto?.event('whip', r); this.rumble(r, 0, 0.22, 60);
     if (this.isNear(r, 30)) this.sound.whip();
     for (const o of this.racers) {
       if (o === r || o.crashed) continue;
@@ -6530,10 +6981,35 @@ class Game {
     }
   }
   onThrow(r) { if (this.isNear(r, 40)) this.sound.throwJ(); }
+  // aspiration : force (0 à 1) du sillage d'un char juste devant, dans le même axe
+  draftFrom(r) {
+    if (this.phase !== 'race' || r.speed < 9) return 0;
+    const fx = Math.sin(r.h), fz = Math.cos(r.h); let best = 0;
+    for (const o of this.racers) {
+      if (o === r || o.crashed || o.speed < 9) continue;
+      const dx = o.x - r.x, dz = o.z - r.z, fw = dx * fx + dz * fz; if (fw < 3 || fw > 18) continue;
+      const side = Math.abs(dx * -fz + dz * fx), w = o.P.halfW + 0.4 + fw * 0.05; if (side > w || Math.abs(wrapA(o.h - r.h)) > 0.6) continue;
+      const k = ((1 - (fw - 3) / 15) * 0.6 + 0.4) * (1 - 0.5 * side / w); if (k > best) best = k;
+    }
+    return best;
+  }
+  onSling(r) { this.hudFor(r, 'Aspiration : élan !', 1); this.crowd(r, 6, 'Aspiration'); this.rumble(r, 0.2, 0.5, 250); if (r.audible) this.sound.whoosh(); this.tuto?.event('sling', r); }
+  onDriftOut(r) { if (r.audible) this.sound.whoosh(0.6); this.rumble(r, 0.15, 0.35, 160); this.tuto?.event('driftout', r); }
+  // vibration de la manette du joueur concerné
+  rumble(r, strong, weak, ms) {
+    if (!r || r.slot < 0 || !(r.ctrl === 'local' || this.mode === 'client')) return;
+    try { this.input.pads()[r.slot]?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: clamp(strong, 0, 1), weakMagnitude: clamp(weak, 0, 1) }); } catch (e) {}
+  }
+  // élastique léger : l'IA souffle un peu quand elle distance le meilleur humain, et s'accroche quand elle est loin derrière
+  rubberTick() {
+    if (this.phase !== 'race') return;
+    let best = -Infinity; for (const r of this.racers) if (r.ctrl === 'local' && !r.crashed && !r.finished) best = Math.max(best, r.prog);
+    for (const r of this.racers) if (r.ctrl === 'ai') r.rb = best === -Infinity ? 1 : 1 - clamp((r.prog - best) / 150, -1, 1) * this.rubber;
+  }
   onStrike(r) { if (this.isNear(r, 25)) this.sound.burst('bandpass', 900, 0.15, 0.3); }
-  onImpact(r, imp) { for (const v of this.views) if (v.r === r) v.rig.shake = Math.min(2, v.rig.shake + imp * 0.15); if (this.isNear(r, 30)) this.sound.hit(Math.min(1, imp / 8)); }
+  onImpact(r, imp) { for (const v of this.views) if (v.r === r) v.rig.shake = Math.min(2, v.rig.shake + imp * 0.15); if (this.isNear(r, 30)) this.sound.hit(Math.min(1, imp / 8)); this.rumble(r, Math.min(1, imp / 8), Math.min(1, imp / 5), 110 + Math.min(300, imp * 25)); }
   onCrash(r, why) {
-    this.excite = Math.min(1.5, this.excite + 1);
+    this.excite = Math.min(1.5, this.excite + 1); this.rumble(r, 1, 1, 650);
     this.netEv(['c', r.idx, why || '']);
     if (this.mode !== 'client') this.addBlood(r.x, r.z, rnd(1.5, 2.1));
     if (this.mode !== 'demo' || this.isNear(r, 60)) this.sound.crash();
@@ -6642,6 +7118,7 @@ class Game {
     if (k === 'b') { this.puddles.add(e[1], e[2], e[3], 'blood', 45); return; }
     if (k === 'k') { const r = this.racers[e[1]]; for (const v of this.views) if (v.r === r) v.hud?.pop(e[2], e[3], e[4]); return; }
     if (k === 'u') { this.sound.roar(); this.excite = 1.5; return; }
+    if (k === 'a' || k === 's' || k === 't') { this.hazards.netEvent(e); return; }
     if (k === 'j') { this.javelins.netStick(e); if (this.views.some(v => v.cam.position.distanceTo(_a.set(e[3], 1, e[5])) < 40)) this.sound.pierce(); return; }
     if (!r) return;
     if (k === 'c') r.crash(e[2]);
@@ -6654,6 +7131,7 @@ class Game {
   inputFor(r, dt) {
     if (r.ctrl === 'local' && !r.finished) {
       const inp = this.input.read(r.slot, this.mode === 'solo' || this.mode === 'host' ? [0, 1] : r.slot < 2 ? [r.slot] : []);
+      if (inp.sel && this.tuto) this.tuto.skip();
       if (inp.cam) this.views.find(v => v.r === r)?.rig.cycle();
       if (r.crashed) { this.specInput(r, inp); return IDLE; }
       return inp;
@@ -6669,10 +7147,12 @@ class Game {
       if (this.mode !== 'demo' && n <= 3 && n >= 1 && n !== this.cdShown) { this.cdShown = n; $('cd').textContent = roman(n); this.sound.beep(); }
       if (this.cd <= 0) { this.phase = 'race'; this.onGo(); }
     } else if (this.phase === 'race') this.raceTime += dt;
+    if (this.rubber) this.rubberTick();
     for (const r of this.racers) r.step(this.inputFor(r, dt), dt);
     this.collide();
+    this.hazards.step(dt);
     for (const r of this.racers) if (!r.crashed) r.progress();
-    this.crowdTick(dt); this.recStep();
+    this.crowdTick(dt); this.recStep(); this.tuto?.update(dt);
     this.ranking().forEach((r, i) => {
       if (r.slot >= 0 && r.place && i + 1 < r.place && this.phase === 'race') this.excite = Math.min(1.5, this.excite + 0.25);
       r.place = i + 1;
@@ -6754,7 +7234,7 @@ class Game {
   rewards(res) {
     const box = $('rewards'), th = $('thumb'), me = this.player;
     box.classList.add('hide'); th.classList.add('hide'); box.innerHTML = '';
-    if (!me || this.mode === 'demo' || this.savedRewards === this.raceId) return;
+    if (!me || this.mode === 'demo' || this.kind === 'tuto' || this.savedRewards === this.raceId) return;
     this.savedRewards = this.raceId;
     const D = PROF.d, kind = this.kind, n = res.length, i = Math.max(0, res.findIndex(x => x.i === me.idx)), row = res[i] || {}, place = i + 1;
     const fs = this.mode === 'client' ? (row.cs || 0) : Math.round(me.favScore), finished = row.time != null, crashed = !!row.crashed;
@@ -6831,7 +7311,7 @@ class Game {
   }
   // Enregistre les temps des auriges humains de cet écran, puis affiche le top 5 de l'arène
   async recordTimes() {
-    const el = $('board'); el.innerHTML = '';
+    const el = $('board'); el.innerHTML = ''; if (this.kind === 'tuto') return;
     const online = this.mode === 'host' || this.mode === 'client', map = this.mapKey, laps = this.laps, race = this.raceId, kind = this.kind;
     const mine = this.views.map(v => v.r).filter(r => r && r.finished && !r.crashed && r.finishTime >= 10);
     const mode = online ? (this.ranked ? 'ranked' : 'online') : ['career', 'daily', 'ludi'].includes(kind) ? kind : this.mode;
@@ -6896,6 +7376,12 @@ class Game {
             if (this.isNear(x, 30)) { this.sound.hit(1); this.sound.burst('highpass', 3500, 0.2, 0.4); }
           }
         }
+        // un char qui reste braqué contre un autre glisse le long de lui (comme contre un mur) au lieu de s'y bloquer ;
+        // seulement s'il pointe vers l'autre et ne s'en écarte pas : un char simplement bousculé garde son cap
+        for (const [x, sx] of [[a, 1], [b, -1]]) {
+          const into = (Math.sin(x.h) * nx + Math.cos(x.h) * nz) * sx, away = (x.vx * nx + x.vz * nz) * sx;
+          if (x.speed > 2 && into > 0.12 && away > -1) x.h += clamp(wrapA(Math.atan2(x.vx, x.vz) - x.h), -0.025, 0.025);
+        }
         a.sync(); b.sync();
       }
     }
@@ -6958,7 +7444,7 @@ class Game {
     for (const d of this.debris) d.update(dt, this);
     this.ghost?.update(this, dt);
     if ((this.mode === 'solo' || this.mode === 'local') && this.phase !== 'done') this.replays.record(dt);
-    this.javelins.update(dt);
+    this.javelins.update(dt); this.hazards.update(dt);
     this.updateLoose(dt, t);
     this.track.update(dt, t); this.dust.update(dt); this.fx.update(dt); this.puddles.update(dt); this.petals.update(dt, t); this.track.box?.update(dt, this);
     if (this.views[0]) this.rain.update(dt, this.views[0].cam);
@@ -6974,7 +7460,7 @@ class Game {
     }
     this.followShadow();
     const me = this.views[0]?.r;
-    this.sound.update(me && !me.crashed ? me.speed : 0, this.excite, this.map);
+    this.sound.update(me && !me.crashed ? me.speed : 0, this.excite, this.map, me && !me.crashed && this.inRace ? me : null);
     this.render();
   }
   // Recentre la carte d'ombres du soleil devant la caméra (une ou plusieurs vues)
@@ -7046,7 +7532,7 @@ MODELS.background(settings.quality !== 'low');
 $('onTeam').innerHTML = ui.teamOpts(settings.team); $('onType').value = settings.type; $('nick').value = settings.nick || PROF.d.pseudo || '';
 ui.profBar(); PROF.sync();
 $('selMap').innerHTML = mapOpts(settings.map); $('onMap').innerHTML = mapOpts(settings.map);
-$('selQuality').value = settings.quality; $('vol').value = settings.vol; $('musVol').value = settings.mus; $('setParade').checked = settings.parade !== false; ui.keyTable();
+$('selQuality').value = settings.quality; $('vol').value = settings.vol; $('musVol').value = settings.mus; $('setParade').checked = settings.parade !== false; $('setHazards').checked = settings.hazards !== false; ui.keyTable();
 
 document.addEventListener('click', e => {
   game.sound.init();
@@ -7061,6 +7547,7 @@ document.addEventListener('click', e => {
   else if (go === 'settings') { ui.keyTable(); ui.show('pSettings'); }
   else if (go === 'atelier') ui.atelier();
   else if (go === 'help') ui.show('pHelp');
+  else if (go === 'tuto') { game.again = () => game.startRace(tutoSetup()); game.again(); }
   else ui.show('pMain');
 });
 $('selMap').onchange = () => { const k = $('selMap').value; $('mapDesc').textContent = MAPS[k].desc; settings.map = k; saveSettings(); game.setMap(k); game.demo(); };
@@ -7082,6 +7569,9 @@ $('selQuality').onchange = () => { settings.quality = $('selQuality').value; sav
 $('vol').oninput = () => { settings.vol = +$('vol').value; game.sound.setVol(settings.vol); saveSettings(); };
 $('musVol').oninput = () => { settings.mus = +$('musVol').value; game.sound.setMus(settings.mus); saveSettings(); };
 $('setParade').onchange = () => { settings.parade = $('setParade').checked; saveSettings(); };
+$('setHazards').onchange = () => { settings.hazards = $('setHazards').checked; saveSettings(); };
+// entraînement : Tab passe la leçon en cours
+addEventListener('keydown', e => { if (e.code === 'Tab' && game.tuto && !game.paused && !game.input.capture) { e.preventDefault(); game.tuto.skip(); } });
 // le défilé se passe avec Entrée, Espace, Échap, un clic ou un bouton de manette
 addEventListener('keydown', e => { if (game.parade && ['Enter', 'NumpadEnter', 'Space', 'Escape'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); game.skipParade(); }
   else if (game.replay && ['Enter', 'NumpadEnter', 'Space'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); game.replays.stop(); } }, true);
