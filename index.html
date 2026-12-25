@@ -6310,7 +6310,9 @@ const ui = {
 //  Profil du joueur : sauvegarde locale + Supabase (code secret, sans compte)
 // =====================================================================
 const PROF = {
-  d: null, code: null, srv: null, pushT: 0,
+  d: null, code: null, srv: null, pushT: 0, q: Promise.resolve(),
+  // clés de la sauvegarde que seul le serveur peut changer (deniers, écurie, carrière…)
+  ECO: ['deniers', 'nid', 'horses', 'market', 'up', 'career', 'stats', 'daily', 'ludi', 'owned', 'tuto'],
   newHorse(lvl) {
     const d = this.d, used = new Set([...(d?.horses || []), ...(d?.market || [])].map(h => h.name));
     const free = HORSE_NAMES.filter(n => !used.has(n)), st = () => clamp(Math.round(lvl + rnd(-1.6, 1.6)), 1, 10);
@@ -6350,25 +6352,48 @@ const PROF = {
   saveLocal() { try { localStorage.setItem('auriga-profil', JSON.stringify(this.d)); localStorage.setItem('auriga-srv', JSON.stringify(this.srv)); } catch (e) {} },
   save() { this.d.rev++; this.saveLocal(); ui.profBar(); clearTimeout(this.pushT); this.pushT = setTimeout(() => this.push(), 1500); },
   online() { return game?.net.mode() === 'supa'; },
+  // profil en ligne : les deniers, la carrière, l'écurie et les achats sont tenus par le serveur
+  linked() { return !!this.code && this.online(); },
+  // les appels au serveur partent l'un après l'autre, dans l'ordre (réponses jamais périmées)
+  run(fn) { const p = this.q.then(fn); this.q = p.catch(() => {}); return p; },
+  applyEco(e) {
+    if (!e || typeof e !== 'object') return;
+    const d = { ...this.d };
+    for (const k of this.ECO) if (e[k] !== undefined && e[k] !== null) d[k] = e[k];
+    if (Array.isArray(e.sel)) d.sel = e.sel;
+    if (e.look && typeof e.look === 'object') d.look = e.look;
+    this.fix(d); this.saveLocal(); ui.profBar();
+  },
+  // achat vérifié par le serveur : atelier, améliorations, chevaux, prime d'entraînement
+  buy(quoi, arg = {}) { return this.run(() => this.rpc('auriga_acheter', { p_code: this.code, p_quoi: quoi, p_arg: arg })).then(r => { this.applyEco(r?.data); return r; }); },
+  // départ d'une course : le serveur note l'heure et ce qui est couru (renvoie le numéro de course, ou null)
+  ticket(kind, map, laps, diff, ctx = {}, anon = false) {
+    if (!this.online()) return Promise.resolve(null);
+    const code = anon ? null : this.code;
+    if (!code && kind === 'career') return Promise.resolve(null);
+    return this.run(() => this.rpc('auriga_course_debut', { p_code: code, p_kind: kind, p_arene: map, p_tours: laps, p_diff: diff | 0, p_jour: ctx.day || null, p_semaine: ctx.week || null }))
+      .then(r => r?.ticket || null).catch(e => { console.warn('course :', e.message); return null; });
+  },
   srvSet(p) { if (!p || !p.id) return; this.srv = { id: p.id, rating: p.rating, classees: p.classees, victoires: p.victoires }; this.saveLocal(); },
   async rpc(fn, args) { const sb = await getSupa(); const { data, error } = await sb.rpc(fn, args); if (error) throw new Error(error.message); return data; },
   async push() {
     if (!this.code || !this.online()) return;
-    try { this.srvSet(await this.rpc('auriga_profil_sauver', { p_code: this.code, p_pseudo: this.name(), p_faction: this.d.faction, p_data: this.d })); } catch (e) { console.warn('profil :', e.message); }
+    try { const p = await this.run(() => this.rpc('auriga_profil_sauver', { p_code: this.code, p_pseudo: this.name(), p_faction: this.d.faction, p_data: this.d })); this.srvSet(p); this.applyEco(p?.data); } catch (e) { console.warn('profil :', e.message); }
   },
   // au démarrage : crée le profil en ligne, ou récupère la sauvegarde la plus récente
   async sync() {
     if (!this.online()) return;
     try {
       if (!this.code) {
-        const r = await this.rpc('auriga_profil_creer', { p_pseudo: this.name(), p_faction: this.d.faction });
-        this.code = r.code; localStorage.setItem('auriga-code', r.code); this.srvSet(r.profil); await this.push();
+        const r = await this.run(() => this.rpc('auriga_profil_creer', { p_pseudo: this.name(), p_faction: this.d.faction }));
+        this.code = r.code; localStorage.setItem('auriga-code', r.code); this.srvSet(r.profil); this.applyEco(r.profil?.data); await this.push();
       } else {
-        const p = await this.rpc('auriga_profil_charger', { p_code: this.code });
+        const p = await this.run(() => this.rpc('auriga_profil_charger', { p_code: this.code }));
         if (!p) { this.code = null; localStorage.removeItem('auriga-code'); return this.sync(); }
         this.srvSet(p);
         const rv = p.data?.rev || 0;
-        if (rv > this.d.rev) { this.fix(p.data); this.saveLocal(); } else if (this.d.rev > rv) await this.push();
+        // les réglages viennent de la sauvegarde la plus récente ; l'économie vient toujours du serveur
+        if (rv > this.d.rev) { this.fix(p.data); this.saveLocal(); } else { this.applyEco(p.data); if (this.d.rev > rv) await this.push(); }
       }
     } catch (e) { console.warn('profil :', e.message); }
     ui.profBar();
@@ -6379,7 +6404,7 @@ const PROF = {
     const p = await this.rpc('auriga_profil_charger', { p_code: c });
     if (!p) throw new Error('Code inconnu.');
     this.code = c; localStorage.setItem('auriga-code', c);
-    this.srvSet(p); this.fix(p.data && p.data.v ? p.data : { ...this.d, pseudo: p.pseudo, faction: p.faction }); this.saveLocal(); ui.profBar();
+    this.srvSet(p); this.fix(p.data && p.data.v ? p.data : { ...this.d, pseudo: p.pseudo, faction: p.faction }); this.applyEco(p.data); this.saveLocal(); ui.profBar();
   },
   fmtCode() { return this.code ? 'AUR-' + this.code.match(/.{1,4}/g).join('-') : '—'; },
   name() { return (this.d?.pseudo || settings.nick || 'Aurige').slice(0, 16); },
@@ -6458,8 +6483,16 @@ Object.assign(ui, {
   },
   atSave() {
     const A = this.at, D = PROF.d, lk = LOOK.locked(A.L, D.owned), cost = lk.reduce((a, [c, k]) => a + LOOK.price(c, k), 0); if (cost > D.deniers) return;
-    D.deniers -= cost; for (const [c, k] of lk) D.owned.push(c + ':' + k); D.look = { ...A.L }; PROF.save();
-    game.sound.fanfare?.(); this.atState(); $('atNote').textContent = cost ? `Débloqué et enregistré (−${cost} deniers). Votre char est prêt pour la course.` : 'Enregistré. Votre char est prêt pour la course.';
+    const done = () => { game.sound.fanfare?.(); this.atState(); $('atNote').textContent = cost ? `Débloqué et enregistré (−${cost} deniers). Votre char est prêt pour la course.` : 'Enregistré. Votre char est prêt pour la course.'; };
+    // profil en ligne : le serveur encaisse et débloque ; sinon la sauvegarde reste dans ce navigateur
+    if (PROF.linked() && cost) {
+      $('atSave').disabled = true; $('atNote').textContent = 'Le trésorier vérifie votre bourse…';
+      PROF.buy('look', { items: lk, look: A.L }).then(() => { PROF.d.look = { ...A.L }; PROF.save(); done(); })
+        .catch(e => { this.atState(); $('atNote').textContent = 'Achat refusé : ' + e.message; });
+      return;
+    }
+    if (!PROF.linked()) { D.deniers -= cost; for (const [c, k] of lk) D.owned.push(c + ':' + k); }
+    D.look = { ...A.L }; PROF.save(); done();
   },
   // ---------- navigation des menus au clavier et à la manette ----------
   nav(dir) {
@@ -6517,6 +6550,22 @@ const CAREER = {
     return { mode: 'solo', kind: 'career', laps, diff: T.diff, map, racers, ctx: { tier, race: c.race } };
   },
 };
+// ---------- Messages du serveur après une course (gains vérifiés) ----------
+function evLines(ev) {
+  const T = i => esc(TIERS[i]?.name || '');
+  return ev.map(e => ({
+    pts: () => `Championnat : +${e.v} point(s)`,
+    blesse: () => esc(e.nom) + ' est blessé : II courses de repos.',
+    promo: () => `<b>Promotion !</b> ${roman(e.pos)}e du championnat : bienvenue en division ${T(e.tier)}.`,
+    champion: () => `<b>Champion de l’Empire !</b> Titre n° ${roman(e.titres)}. Nouvelle saison au Circus Maximus.`,
+    vice: () => 'Vice-champion de l’Empire. Nouvelle saison au Circus Maximus.',
+    rate: () => `${roman(e.pos)}e du championnat : il fallait finir dans les deux premiers. Le championnat ${T(e.tier)} recommence.`,
+    prime: () => e.quoi === 'daily' ? `Prime de la course du jour : +${e.v}` : `Prime des Ludi : +${e.v}`,
+    perso: () => 'Nouveau meilleur temps personnel : ' + fmtTime(e.t),
+    pari: () => e.gagne ? `Pari gagné sur ${esc(e.nom)} : +${e.v}` : `Pari perdu sur ${esc(e.nom)} : −${e.v}`,
+    plafond: () => `Plafond de ${e.v} deniers gagnés par jour atteint : la suite demain.`,
+  }[e.k]?.() || '')).filter(Boolean);
+}
 // ---------- Course du jour : mêmes conditions pour tous (graine = date UTC) ----------
 function dailySetup() {
   const day = utcDay(), R = mulberry(+day.replace(/-/g, '')), pick = a => a[(R() * a.length) | 0];
@@ -6588,7 +6637,7 @@ class Tutorial {
       { t: 'La faveur de la foule', x: `Frôler la borne, dépasser, déraper : la foule adore le spectacle et sa faveur se remplit. Elle est pleine : libérez-la avec ${K('favor', 'B')} !`,
         on: () => { me().fav = 100; this.herd = 60; }, ev: (k, a) => k === 'unleash' && a === me() },
       { t: 'Vous êtes prêt !', x: `Bravo, aurige ! Vous savez conduire, déraper, prendre l’aspiration, vous battre et éviter les pièges. L’arène vous attend.`, last: true,
-        on: () => { this.t2 = 0; const D = PROF.d; if (!D.tuto) { D.tuto = 1; D.deniers += 50; this.tipNow('+50 deniers pour votre premier entraînement.'); } PROF.save(); }, ok: dt => (this.t2 += dt) > 6 },
+        on: () => { this.t2 = 0; const D = PROF.d; if (!D.tuto) { if (PROF.linked()) PROF.buy('tuto').catch(() => {}); else { D.tuto = 1; D.deniers += 50; PROF.save(); } this.tipNow('+50 deniers pour votre premier entraînement.'); } }, ok: dt => (this.t2 += dt) > 6 },
     ];
     // Magister part de la stalle la plus éloignée : il ne barre pas la route du joueur qui rejoint le milieu de la piste
     if (this.mag) this.mag.reset(5);
@@ -6958,6 +7007,16 @@ Object.assign(ui, {
   stableClick(e) {
     const b = e.target.closest('button'); if (!b) return; const D = PROF.d, note = t => { $('stNote').textContent = t; };
     note('');
+    // profil en ligne : ventes, achats et améliorations passent par le serveur
+    if (PROF.linked() && (b.dataset.hsell || b.dataset.up || b.dataset.hbuy)) {
+      if (b.dataset.hsell && D.horses.length <= 2) return note('Gardez au moins deux chevaux.');
+      const [quoi, arg] = b.dataset.hsell ? ['vendre', { id: +b.dataset.hsell }] : b.dataset.up ? ['up', { k: b.dataset.up }] : ['cheval', { id: +b.dataset.hbuy }];
+      const h = quoi === 'vendre' ? PROF.horse(arg.id) : quoi === 'cheval' ? D.market.find(x => x.id === arg.id) : null;
+      for (const x of $('stBody').querySelectorAll('button')) x.disabled = true;
+      PROF.buy(quoi, arg).then(() => { if (quoi === 'up') game.sound.beep(); this.stable(); note(quoi === 'vendre' ? h.name + ' est vendu.' : quoi === 'cheval' ? h.name + ' rejoint votre écurie.' : ''); })
+        .catch(err => { this.stable(); note('Refusé : ' + err.message); });
+      return;
+    }
     if (b.dataset.hsel) { const id = +b.dataset.hsel, i = D.sel.indexOf(id); if (i >= 0) D.sel.splice(i, 1); else if (D.sel.length < 4) D.sel.push(id); else return note('IV chevaux au maximum (quadriga).'); }
     else if (b.dataset.hsell) {
       if (D.horses.length <= 2) return note('Gardez au moins deux chevaux.');
@@ -7323,6 +7382,10 @@ class Game {
     this.mode = setup.mode; this.laps = setup.laps; this.diff = setup.diff; this.raceId = (this.raceId || 0) + 1;
     this.kind = setup.kind || setup.mode; this.ctx = setup.ctx || {}; this.rules = setup.rules || {}; this.ranked = !!setup.ranked;
     this.bet = null; this.slow = 0; this.kill = null; this.sayT = 0; this.savedRewards = 0;
+    // le serveur note le départ de la course : gains, meilleurs temps, fantôme et classé y sont rattachés
+    const tk = this.mode === 'demo' || this.kind === 'tuto' ? null : this.mode === 'host' || this.mode === 'client' ? (this.ranked ? 'ranked' : 'online')
+      : this.mode === 'local' ? 'local' : ['career', 'daily', 'ludi'].includes(this.kind) ? this.kind : 'solo';
+    this.ticketP = tk ? PROF.ticket(tk, setup.map || this.mapKey, this.laps, this.diff, this.ctx, tk === 'local') : null;
     this.racers = setup.racers.map((cfg, i) => {
       const r = new Chariot(this, i, cfg); r.reset(i);
       r.human = cfg.ctrl === 'local' || cfg.ctrl === 'remote' || !!cfg.human;
@@ -7486,14 +7549,15 @@ class Game {
   stake() { return clamp(Math.round(PROF.d.deniers * 0.1 / 5) * 5, 10, 500); }
   canBet(r) { return !this.bet && this.phase === 'race' && r && !r.crashed && !r.finished && PROF.d.deniers >= 10 && this.mode !== 'local' && this.mode !== 'demo' && !this.racers.some(o => o.finished); }
   odds(t) {
-    const al = this.racers.filter(o => !o.crashed); if (!al.length) return 15;
+    const al = this.racers.filter(o => !o.crashed); if (!al.length) return 8;
     const lead = Math.max(...al.map(o => o.prog)), rem = Math.max(60, this.laps * LAP + S_LINE - lead);
     const sc = o => Math.exp(-(lead - o.prog) / (rem * 0.12 + 20)) * (0.45 + clamp(o.health, 0, 100) / 180);
-    const tot = al.reduce((a, o) => a + sc(o), 0); return clamp(0.9 / (sc(t) / tot), 1.2, 15);
+    const tot = al.reduce((a, o) => a + sc(o), 0); return clamp(0.9 / (sc(t) / tot), 1.2, 8);
   }
   placeBet(r) {
     if (!this.canBet(r)) return; const st = this.stake(), od = Math.round(this.odds(r) * 10) / 10;
-    PROF.d.deniers -= st; PROF.save(); this.bet = { idx: r.idx, stake: st, odds: od, name: r.name }; this.sound.burst('bandpass', 2500, 0.2, 0.3);
+    if (!PROF.linked()) { PROF.d.deniers -= st; PROF.save(); } // en ligne, le serveur prélève la mise à l'arrivée
+    this.bet = { idx: r.idx, stake: st, odds: od, name: r.name }; this.sound.burst('bandpass', 2500, 0.2, 0.3);
   }
   replayOK() { return (this.mode === 'solo' || this.mode === 'local') && this.replays.ok(); }
   // ---------- Mode photo (hors ligne, une seule vue) ----------
@@ -7816,8 +7880,9 @@ class Game {
   // ---------- Récompenses : pouce de l'empereur, deniers, carrière, factions, classé, fantôme ----------
   rewards(res) {
     const box = $('rewards'), th = $('thumb'), me = this.player;
+    if (me && this.savedRewards === this.raceId) return; // podium réaffiché (après le replay de l'arrivée) : gains déjà comptés et affichés
     box.classList.add('hide'); th.classList.add('hide'); box.innerHTML = '';
-    if (!me || this.mode === 'demo' || this.kind === 'tuto' || this.savedRewards === this.raceId) return;
+    if (!me || this.mode === 'demo' || this.kind === 'tuto') return;
     this.savedRewards = this.raceId;
     const D = PROF.d, kind = this.kind, n = res.length, i = Math.max(0, res.findIndex(x => x.i === me.idx)), row = res[i] || {}, place = i + 1;
     const fs = this.mode === 'client' ? (row.cs || 0) : Math.round(me.favScore), finished = row.time != null, crashed = !!row.crashed;
@@ -7829,54 +7894,68 @@ class Game {
     $('thumbS').textContent = `Spectacle : ${fs} points${me.favUses ? ' · faveur libérée ' + me.favUses + ' fois' : ''}`;
     th.classList.remove('hide');
     if (this.mode === 'local') { add('Écran partagé : pas de deniers ni de classement.'); return; }
-    let gain = 0; const tb = kind === 'career' ? { up: 100, side: 30, down: 0 }[verdict] : { up: 50, side: 15, down: 0 }[verdict];
-    if (kind === 'career') {
-      const T = TIERS[this.ctx.tier], c = D.career;
-      gain = Math.round(PURSE[place - 1] * T.mul) + Math.round(fs / 2) + tb;
-      res.forEach((x, k) => { const key = x.i === me.idx ? '__me' : x.name; c.pts[key] = (c.pts[key] || 0) + (PLACE_PTS[k] || 0); });
-      add(`Championnat : +${PLACE_PTS[place - 1] || 0} point(s)`);
-      for (const rv of RIVALS) { const g = D.rivals[rv.name]; g.grudge = Math.max(0, Math.round(g.grudge * 0.8 - 4)); }
-      for (const h of D.horses) if (h.inj > 0) h.inj--;
-      if (crashed) for (const id of D.sel) { const h = PROF.horse(id); if (h && Math.random() < 0.35) { h.inj = 2; add(esc(h.name) + ' est blessé : II courses de repos.'); } }
-      if (place === 1 && finished) for (const id of D.sel) { const h = PROF.horse(id); if (h) h.wins++; }
-      D.sel = D.sel.filter(id => !PROF.horse(id)?.inj);
-      c.race++;
-      if (c.race >= 3) {
-        const st = CAREER.standings(), pos = st.findIndex(x => x.me) + 1;
-        if (pos <= 2 && c.tier < TIERS.length - 1) { c.tier++; gain += 250 * c.tier; add(`<b>Promotion !</b> ${roman(pos)}e du championnat : bienvenue en division ${esc(TIERS[c.tier].name)}.`); }
-        else if (pos <= 2) { if (pos === 1) c.titles++; gain += pos === 1 ? 1500 : 600; c.season++; add(pos === 1 ? `<b>Champion de l’Empire !</b> Titre n° ${roman(c.titles)}. Nouvelle saison au Circus Maximus.` : 'Vice-champion de l’Empire. Nouvelle saison au Circus Maximus.'); }
-        else add(`${roman(pos)}e du championnat : il fallait finir dans les deux premiers. Le championnat ${esc(TIERS[c.tier].name)} recommence.`);
-        c.race = 0; c.pts = {};
+    const race = this.raceId, tkP = this.ticketP || Promise.resolve(null), online = PROF.online() && PROF.code;
+    const won = !!(this.bet && res[0] && res[0].time != null && res[0].i === this.bet.idx);
+    if (kind === 'career') for (const rv of RIVALS) { const g = D.rivals[rv.name]; g.grudge = Math.max(0, Math.round(g.grudge * 0.8 - 4)); }
+    if (PROF.linked()) {
+      // profil en ligne : le serveur vérifie la course (durée réelle, temps possible, classement) et calcule lui-même les gains
+      const noms = res.map(x => x.i === me.idx ? '__me' : String(x.name || 'Aurige').slice(0, 24));
+      const body = { n, place, fini: finished, naufrage: crashed, temps: finished ? row.time : null, spectacle: fs, noms,
+        pari: this.bet ? { cote: this.bet.odds, gagne: won, nom: won ? noms[0] : this.bet.name } : null };
+      add('<span style="opacity:.75">Le questeur compte vos deniers…</span>');
+      PROF.save(); // rancunes des rivaux
+      PROF.run(async () => { const tk = await tkP; if (!tk) throw new Error('course non reconnue par le serveur'); return PROF.rpc('auriga_course_fin', { p_code: PROF.code, p_ticket: tk, p_res: body }); })
+        .then(r => {
+          PROF.applyEco(r?.data);
+          if (this.raceId !== race || !r) return;
+          lines.length = 0; lines.push(`<b class="money">+${r.gain} deniers</b> (vous en avez ${r.deniers})`, ...evLines(r.ev || []));
+          if (r.faction) lines.push(`+${r.faction} point(s) pour les ${esc(TEAMS[PROF.d.faction].name)} (guerre des factions)`);
+          show();
+        }).catch(e => { if (this.raceId === race) { lines.length = 0; lines.push('Gains non enregistrés : ' + esc(e.message)); show(); } });
+    } else {
+      // hors ligne : la sauvegarde reste dans ce navigateur
+      const purse = PURSE[(finished ? place : Math.max(place, 2)) - 1] ?? 0; // au-delà de la VIe place, pas de bourse
+      let gain = 0; const tb = kind === 'career' ? { up: 100, side: 30, down: 0 }[verdict] : { up: 50, side: 15, down: 0 }[verdict];
+      if (kind === 'career') {
+        const T = TIERS[this.ctx.tier], c = D.career;
+        gain = Math.round(purse * T.mul) + Math.round(fs / 2) + tb;
+        res.forEach((x, k) => { const key = x.i === me.idx ? '__me' : x.name; c.pts[key] = (c.pts[key] || 0) + (PLACE_PTS[k] || 0); });
+        add(`Championnat : +${PLACE_PTS[place - 1] || 0} point(s)`);
+        for (const h of D.horses) if (h.inj > 0) h.inj--;
+        if (crashed) for (const id of D.sel) { const h = PROF.horse(id); if (h && Math.random() < 0.35) { h.inj = 2; add(esc(h.name) + ' est blessé : II courses de repos.'); } }
+        if (place === 1 && finished) for (const id of D.sel) { const h = PROF.horse(id); if (h) h.wins++; }
+        D.sel = D.sel.filter(id => !PROF.horse(id)?.inj);
+        c.race++;
+        if (c.race >= 3) {
+          const st = CAREER.standings(), pos = st.findIndex(x => x.me) + 1;
+          if (pos <= 2 && c.tier < TIERS.length - 1) { c.tier++; gain += 250 * c.tier; add(`<b>Promotion !</b> ${roman(pos)}e du championnat : bienvenue en division ${esc(TIERS[c.tier].name)}.`); }
+          else if (pos <= 2) { if (pos === 1) c.titles++; gain += pos === 1 ? 1500 : 600; c.season++; add(pos === 1 ? `<b>Champion de l’Empire !</b> Titre n° ${roman(c.titles)}. Nouvelle saison au Circus Maximus.` : 'Vice-champion de l’Empire. Nouvelle saison au Circus Maximus.'); }
+          else add(`${roman(pos)}e du championnat : il fallait finir dans les deux premiers. Le championnat ${esc(TIERS[c.tier].name)} recommence.`);
+          c.race = 0; c.pts = {};
+        }
+        PROF.refreshMarket();
+      } else if (kind === 'daily' || kind === 'ludi') {
+        const k = kind === 'daily' ? 'day' : 'week', o = D[kind], key = kind === 'daily' ? this.ctx.day : this.ctx.week;
+        if (o[k] !== key) { o[k] = key; o.paid = false; o.best = 0; }
+        gain = Math.round(purse / 5) + Math.round(fs / 4) + tb;
+        if (finished) {
+          if (!o.paid) { o.paid = true; gain += kind === 'daily' ? 100 : 150; add(kind === 'daily' ? 'Prime de la course du jour : +100' : 'Prime des Ludi : +150'); }
+          if (!o.best || me.finishTime < o.best) { o.best = q2(me.finishTime); add('Nouveau meilleur temps personnel : ' + fmtTime(o.best)); }
+        }
+      } else if (this.mode === 'host' || this.mode === 'client') gain = Math.round(purse / 4) + Math.round(fs / 4) + tb;
+      else gain = Math.round(purse / 6 * (1 + (this.diff || 0) * 0.5)) + Math.round(fs / 4) + tb;
+      if (this.bet) {
+        if (won) { const p = Math.round(this.bet.stake * this.bet.odds); gain += p; add(`Pari gagné sur ${esc(this.bet.name)} : +${p}`); } else add(`Pari perdu sur ${esc(this.bet.name)} : −${this.bet.stake}`);
       }
-      PROF.refreshMarket();
-    } else if (kind === 'daily' || kind === 'ludi') {
-      const k = kind === 'daily' ? 'day' : 'week', o = D[kind], key = kind === 'daily' ? this.ctx.day : this.ctx.week;
-      if (o[k] !== key) { o[k] = key; o.paid = false; o.best = 0; }
-      gain = Math.round(PURSE[place - 1] / 5) + Math.round(fs / 4) + tb;
-      if (finished) {
-        if (!o.paid) { o.paid = true; gain += kind === 'daily' ? 100 : 150; add(kind === 'daily' ? 'Prime de la course du jour : +100' : 'Prime des Ludi : +150'); }
-        if (!o.best || me.finishTime < o.best) { o.best = q2(me.finishTime); add('Nouveau meilleur temps personnel : ' + fmtTime(o.best)); }
-      }
-    } else if (this.mode === 'host' || this.mode === 'client') gain = Math.round(PURSE[place - 1] / 4) + Math.round(fs / 4) + tb;
-    else gain = Math.round(PURSE[place - 1] / 6 * (1 + (this.diff || 0) * 0.5)) + Math.round(fs / 4) + tb;
-    if (this.bet) {
-      const w = res[0], won = w && w.time != null && w.i === this.bet.idx;
-      if (won) { const p = Math.round(this.bet.stake * this.bet.odds); gain += p; add(`Pari gagné sur ${esc(this.bet.name)} : +${p}`); } else add(`Pari perdu sur ${esc(this.bet.name)} : −${this.bet.stake}`);
-    }
-    D.deniers += gain; D.stats.earned += gain; D.stats.races++; if (place === 1 && finished) D.stats.wins++; if (crashed) D.stats.crashes++; D.stats.bestFav = Math.max(D.stats.bestFav, fs);
-    lines.unshift(`<b class="money">+${gain} deniers</b> (vous en avez ${D.deniers})`); show();
-    PROF.save();
-    const online = PROF.online() && PROF.code, race = this.raceId;
-    // guerre des factions
-    if (online) {
-      const pts = Math.min(12, (finished ? [10, 7, 5, 3, 2, 1][place - 1] ?? 1 : 1) + (this.mode === 'host' || this.mode === 'client' ? 2 : 0));
-      PROF.rpc('auriga_faction_ajouter', { p_code: PROF.code, p_points: pts }).then(ok => { if (ok && this.raceId === race) add(`+${pts} point(s) pour les ${TEAMS[D.faction].name} (guerre des factions)`); }).catch(() => {});
+      D.deniers += gain; D.stats.earned += gain; D.stats.races++; if (place === 1 && finished) D.stats.wins++; if (crashed) D.stats.crashes++; D.stats.bestFav = Math.max(D.stats.bestFav, fs);
+      lines.unshift(`<b class="money">+${gain} deniers</b> (vous en avez ${D.deniers})`); show();
+      PROF.save();
     }
     // mode classé : place parmi les humains
     if (online && this.ranked && me.pid) {
       const hum = res.filter(x => x.pid), pos = hum.findIndex(x => x.i === me.idx) + 1, opp = hum.filter(x => x.i !== me.idx).map(x => x.pid);
       const match = this.net.code + ':' + (this.mode === 'host' ? this.net.ep : this.net.seenEp);
-      if (pos > 0 && opp.length) PROF.rpc('auriga_classe_rapport', { p_code: PROF.code, p_match: match, p_place: pos, p_adversaires: opp }).then(r => {
+      if (pos > 0 && opp.length) PROF.run(async () => { const tk = await tkP; if (!tk) throw new Error('course non reconnue par le serveur'); return PROF.rpc('auriga_classe_rapport', { p_code: PROF.code, p_ticket: tk, p_match: match, p_place: pos, p_adversaires: opp }); }).then(r => {
         if (!r) return; if (PROF.srv) { PROF.srv.rating = r.apres; PROF.saveLocal(); ui.profBar(); }
         if (this.raceId === race) add(`Classement : ${r.avant} → <b>${r.apres}</b> (${rankOf(r.apres)})`);
       }).catch(e => { if (this.raceId === race) add('Classement non mis à jour : ' + esc(e.message)); });
@@ -7888,24 +7967,25 @@ class Game {
       const g = { data: enc16(rc.a.subarray(0, rc.n * 5)), temps: t, pseudo: PROF.name(), char_type: me.type };
       let old = null; try { old = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
       if (!old || t < old.temps) { try { localStorage.setItem(key, JSON.stringify(g)); } catch (e) {} add('Fantôme enregistré : vous pourrez courir contre lui.'); }
-      if (PROF.online()) PROF.rpc('auriga_fantome_envoyer', { p_arene: this.mapKey, p_tours: this.laps, p_jour: day, p_pseudo: g.pseudo, p_temps: t, p_char: g.char_type, p_data: g.data })
+      if (PROF.online()) PROF.run(async () => { const tk = await tkP; return tk ? PROF.rpc('auriga_fantome_envoyer', { p_ticket: tk, p_pseudo: g.pseudo, p_temps: t, p_char: g.char_type, p_data: g.data }) : false; })
         .then(ok => { if (ok && this.raceId === race) add('<b>Record !</b> Votre fantôme devient celui à battre pour tous les joueurs.'); }).catch(() => {});
     }
   }
   // Enregistre les temps des auriges humains de cet écran, puis affiche le top 5 de l'arène
   async recordTimes() {
     const el = $('board'); el.innerHTML = ''; if (this.kind === 'tuto') return;
-    const online = this.mode === 'host' || this.mode === 'client', map = this.mapKey, laps = this.laps, race = this.raceId, kind = this.kind;
+    const map = this.mapKey, laps = this.laps, race = this.raceId, kind = this.kind, tkP = this.ticketP || Promise.resolve(null);
     const mine = this.views.map(v => v.r).filter(r => r && r.finished && !r.crashed && r.finishTime >= 10);
-    const mode = online ? (this.ranked ? 'ranked' : 'online') : ['career', 'daily', 'ludi'].includes(kind) ? kind : this.mode;
     const day = kind === 'daily' ? this.ctx.day : null, evt = kind === 'ludi' ? 'L-' + this.ctx.week : null;
+    // le serveur n'accepte un temps que pour une course qu'il a vue partir, et pas plus court que la course réelle
+    let sent = null;
+    if (mine.length && this.savedRace !== race && PROF.online()) {
+      this.savedRace = race;
+      const rows = mine.map(r => ({ pseudo: ((r === this.player && this.mode !== 'local' ? PROF.name() : r.name) || 'Aurige').slice(0, 16), temps: q2(r.finishTime), char_type: r.type, place: Math.max(1, this.ranking().indexOf(r) + 1), faction: r === this.player && this.mode !== 'local' ? PROF.d.faction : null }));
+      sent = PROF.run(async () => { const tk = await tkP; if (tk) await PROF.rpc('auriga_temps_envoyer', { p_ticket: tk, p_lignes: rows }); }).catch(e => console.warn('temps :', e.message));
+    }
     try {
-      const sb = await getSupa();
-      if (mine.length && this.savedRace !== race) {
-        this.savedRace = race;
-        const rows = mine.map(r => ({ pseudo: ((r === this.player && this.mode !== 'local' ? PROF.name() : r.name) || 'Aurige').slice(0, 16), arene: map, tours: laps, temps: q2(r.finishTime), char_type: r.type, mode, difficulte: this.diff ?? 1, place: Math.max(1, this.ranking().indexOf(r) + 1), faction: r === this.player && this.mode !== 'local' ? PROF.d.faction : null, jour: day, evenement: evt }));
-        const { error } = await sb.from('auriga_courses').insert(rows); if (error) console.warn(error.message);
-      }
+      const sb = await getSupa(); await sent;
       let q = sb.from('auriga_courses').select('pseudo,temps,char_type'), title;
       if (day) { q = q.eq('jour', day).eq('mode', 'daily'); title = 'Course du jour'; }
       else if (evt) { q = q.eq('evenement', evt); title = ludiNow().name + ' · cette semaine'; }
