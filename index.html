@@ -4553,7 +4553,8 @@ class Track {
     mesh(new THREE.BoxGeometry(2.0, 0.3, RO + 1.2), MAT.gold, START_X - 3.5, 9.5, (1.6 + RO + 0.9) / 2, false);
     this.gates = new THREE.Group(); g.add(this.gates);
     const sp = (RO - SR - 5) / 5;
-    for (let i = 0; i <= 6; i++) { const o = new THREE.Mesh(new THREE.BoxGeometry(6.6, 2.3, 0.2), MAT.marble); o.position.set(START_X + 0.85, 1.15, laneZ(i) - sp / 2); o.castShadow = true; this.gates.add(o); }
+    this.stallWalls = [];
+    for (let i = 0; i <= 6; i++) { const o = new THREE.Mesh(new THREE.BoxGeometry(6.6, 2.3, 0.2), MAT.marble); o.position.set(START_X + 0.85, 1.15, laneZ(i) - sp / 2); o.castShadow = true; this.gates.add(o); this.stallWalls.push(o); }
     for (let i = 0; i < 6; i++) { const o = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.1, sp - 0.2), MAT.grille); o.position.set(START_X + 4.2, 1.05, laneZ(i)); o.castShadow = true; this.gates.add(o); }
     this.gateT = 0; this.gateOpen = false;
     // Décor propre à l'arène
@@ -4694,6 +4695,11 @@ class Track {
   setQuality(q) { this.crowd.count = Math.floor(this.crowdMax * ({ low: 0.35, mid: 0.7, high: 1, ultra: 1 }[q] ?? 1)); }
   setLaps(leaderLaps, total) { this.lapShown = clamp(total >= 7 ? leaderLaps : Math.round(leaderLaps * 7 / total), 0, 7); }
   reset() { this.gateOpen = false; this.gateT = 0; this.lapShown = 0; this.box.reset(); }
+  // stalles profondes quand plus de six chars s'alignent : deux attelages l'un derrière l'autre dans chaque stalle
+  setStalls(rows) {
+    const back = rows > 1 ? 9 * (rows - 1) + 3 : 0, len = 6.6 + back;
+    for (const o of this.stallWalls || []) { o.scale.x = len / 6.6; o.position.x = START_X + 0.85 - back / 2; }
+  }
   update(dt, t) {
     if (this.gateOpen) this.gateT = Math.min(1, this.gateT + dt * 1.3);
     this.gates.position.y = -this.gateT * 2.6; this.gates.visible = this.gateT < 1;
@@ -5920,7 +5926,7 @@ class Net {
       const idx = gm.rc.findIndex(r => r[4] === this.me);
       if (idx >= 0) {
         this.seenEp = gm.ep; this.buf = []; this.lastEv = gm.ev0 || 0; this.resShown = 0;
-        this.g.startRace({ mode: 'client', laps: gm.laps, diff: gm.diff, map: gm.map, ranked: !!gm.ranked, hz: gm.hz || 0, rules: gm.dusk ? { dusk: true } : {}, racers: gm.rc.map(([team, type, name, coats, , pid, look]) => ({ team, type: type ? 'quadriga' : 'biga', name, pid: pid || null, look: LOOK.fix(look), coats: coats.split('').map(c => ({ b: 'bai', a: 'alezan', n: 'noir', g: 'gris' }[c])), ctrl: 'net' })) }, idx);
+        this.g.startRace({ mode: 'client', laps: gm.laps, diff: gm.diff, map: gm.map, ranked: !!gm.ranked, hz: gm.hz || 0, parade: !!gm.pd, rules: gm.dusk ? { dusk: true } : {}, racers: gm.rc.map(([team, type, name, coats, peer, pid, look]) => ({ team, type: type ? 'quadriga' : 'biga', name, pid: pid || null, human: !!peer, look: LOOK.fix(look), coats: coats.split('').map(c => ({ b: 'bai', a: 'alezan', n: 'noir', g: 'gris' }[c])), ctrl: 'net' })) }, idx);
       }
     }
     if (!gm && this.g.mode === 'client') { this.g.toMenu(); ui.resetReady(); ui.showLobby(false, this.code); ui.renderLobby(h.lobby || [], false); }
@@ -5941,9 +5947,9 @@ class Net {
     racers.sort(() => Math.random() - 0.5);
     racers.forEach(r => { r.coats = (r.type === 'biga' ? [0, 0] : [0, 0, 0, 0]).map(() => COAT_KEYS[rnd(4) | 0]); });
     this.ep = Date.now() % 1e9;
-    const rc = racers.map(r => [r.team, r.type === 'quadriga' ? 1 : 0, r.name, r.coats.map(c => c[0]).join(''), r.peer || '', r.pid || '', r.look]);
+    const rc = racers.map(r => [r.team, r.type === 'quadriga' ? 1 : 0, r.name, r.coats.map(c => c[0]).join(''), r.peer || (r.ctrl === 'local' ? '@hote' : ''), r.pid || '', r.look]);
     const hz = settings.hazards === false ? 0 : ((Math.random() * 1e9) | 0) || 1; // pièges : même graine pour tous
-    this.setPres({ game: { ep: this.ep, laps: cfg.laps, diff: cfg.diff, map: cfg.map, ranked: ranked ? 1 : 0, dusk: cfg.dusk ? 1 : 0, rc, ev0: this.evSeq, hz }, res: null, st: null, cfg });
+    this.setPres({ game: { ep: this.ep, laps: cfg.laps, diff: cfg.diff, map: cfg.map, ranked: ranked ? 1 : 0, dusk: cfg.dusk ? 1 : 0, rc, ev0: this.evSeq, hz, pd: settings.parade === false ? 0 : 1 }, res: null, st: null, cfg });
     this.g.startRace({ mode: 'host', laps: cfg.laps, diff: cfg.diff, map: cfg.map, ranked, racers, hz, rules: cfg.dusk ? { dusk: true } : {} });
     this.advertise();
   }
@@ -5960,7 +5966,7 @@ class Net {
     const g = this.g;
     if (g.mode === 'host') {
       this.sendT -= dt; if (this.sendT > 0) return; this.sendT = this.rate();
-      const st = { ph: g.phase, cd: q2(g.cd), tm: q2(g.raceTime), r: g.racers.map(r => [q2(r.x), q2(r.z), q2(r.h), q2(r.speed), q2(r.lat), q2(r.steer), Math.round(r.health), Math.round(r.stamina), q2(r.prog), r.whipT > 0 ? 1 : 0, q2(r.throttle), r.pila, r.throwT > 0 ? 1 : 0, Math.round(r.fav), r.traps, Math.round(r.draftT * 20), r.sling > 0 ? 1 : 0, Math.round(r.draft * 20)]), j: g.javelins.state() };
+      const st = { ph: g.phase, cd: q2(g.cd), tm: q2(g.raceTime), pd: g.parade ? [g.parade.i, q2(g.parade.t), g.parade.votes || 0, g.parade.humans || 1] : 0, r: g.racers.map(r => [q2(r.x), q2(r.z), q2(r.h), q2(r.speed), q2(r.lat), q2(r.steer), Math.round(r.health), Math.round(r.stamina), q2(r.prog), r.whipT > 0 ? 1 : 0, q2(r.throttle), r.pila, r.throwT > 0 ? 1 : 0, Math.round(r.fav), r.traps, Math.round(r.draftT * 20), r.sling > 0 ? 1 : 0, Math.round(r.draft * 20)]), j: g.javelins.state() };
       this.setPres({ st, ev: this.evs });
     } else if (g.mode === 'client') {
       const inp = g.input.read(0, [0, 1]);
@@ -5981,6 +5987,13 @@ class Net {
     const k = s1 === s0 ? 1 : clamp((rt - s0.t) / (s1.t - s0.t), 0, 1);
     const last = b[b.length - 1].m;
     const prevPh = g.phase; g.phase = last.ph === 'done' ? 'race' : last.ph; g.cd = last.cd; g.raceTime = last.tm;
+    // défilé : on suit le plan de l'hôte (le temps avance localement entre deux états)
+    if (g.parade) {
+      if (!last.pd) g.skipParade();
+      else { const P = g.parade, [i, t, nv, nh] = last.pd;
+        if (i !== P.i) { P.i = Math.min(i, P.shots.length - 1); P.t = t; g.paradeShow(); } else if (Math.abs(P.t - t) > 0.5) P.t = t;
+        if (P.voted) $('paradeSkip').textContent = `En attente des autres (${nv}/${nh})`; }
+    }
     if (prevPh === 'countdown' && g.phase === 'race') g.onGo();
     g.javelins.netSync(last.j);
     g.racers.forEach((r, j) => {
@@ -7312,6 +7325,7 @@ class Game {
     this.bet = null; this.slow = 0; this.kill = null; this.sayT = 0; this.savedRewards = 0;
     this.racers = setup.racers.map((cfg, i) => {
       const r = new Chariot(this, i, cfg); r.reset(i);
+      r.human = cfg.ctrl === 'local' || cfg.ctrl === 'remote' || !!cfg.human;
       if (this.mode === 'client') { r.ctrl = 'net'; r.slot = i === you ? 0 : -1; }
       r.ai = new AIController(r, setup.diff);
       if (r.ctrl === 'ai') r.speedMul = this.mode === 'demo' ? rnd(0.92, 1.0) : (cfg.speed ?? DIFF[setup.diff].speed * rnd(0.97, 1.02));
@@ -7343,11 +7357,14 @@ class Game {
     // fantôme à battre, et enregistrement de sa propre course (solo, un seul joueur)
     this.ghost = setup.ghost?.data ? new Ghost(this, setup.ghost) : null;
     this.rec = this.mode === 'solo' && n === 1 && this.kind !== 'tuto' ? { r: locals[0], a: new Int16Array(4000), n: 0 } : null;
+    this.track.setStalls?.(Math.ceil(this.racers.length / 6));
     if (this.mode !== 'demo') {
       ui.hideMenu(); $('podium').classList.add('hide');
       $('touch').classList.toggle('hide', !(matchMedia('(pointer:coarse)').matches && n === 1));
       this.sound.init(); this.sound.music(false); this.sound.ebroue(0.6); this.sound.ebroue(2.4);
-      if ((this.mode === 'solo' || this.mode === 'local') && settings.parade !== false && this.kind !== 'tuto') this.paradeStart();
+      // défilé : en solo et en écran partagé selon les réglages ; en ligne, l'hôte décide et les invités suivent
+      const wantParade = this.mode === 'client' ? !!setup.parade : ['solo', 'local', 'host'].includes(this.mode) && settings.parade !== false && this.kind !== 'tuto';
+      if (wantParade) this.paradeStart();
     }
     this.tuto = this.kind === 'tuto' && this.player ? new Tutorial(this) : null;
   }
@@ -7606,16 +7623,17 @@ class Game {
     const n = this.racers.length, per = n > 8 ? 1.15 : n > 6 ? 1.4 : 1.75;
     this.parade = { shots: [{ k: 'box', d: 3.6 }, ...this.racers.map(r => ({ k: 'r', r, d: per })), { k: 'gate', d: 2.4 }], i: 0, t: 0, k: 'box' };
     this.track.box?.play(3.4); this.sound.fanfare(); this.sound.music(true); this.excite = 0.7;
-    $('huds').classList.add('off'); $('parade').classList.remove('hide'); $('paradeSkip').classList.remove('hide'); $('cd').textContent = '';
+    const sk = $('paradeSkip'); sk.textContent = 'Passer ▸'; sk.disabled = false;
+    $('huds').classList.add('off'); $('parade').classList.remove('hide'); sk.classList.remove('hide'); $('cd').textContent = '';
     this.paradeShow();
   }
   paradeShow() {
     const P = this.parade, sh = P.shots[P.i], el = $('parade'); P.k = sh.k;
     if (sh.k === 'box') el.innerHTML = `<div class="pk">Ludi circenses</div><div class="pn">${esc(this.map.name)}</div><div class="pf">${roman(this.laps)} tours · ${this.racers.length} chars · l’empereur préside les jeux</div>`;
     else if (sh.k === 'r') {
-      const r = sh.r, T = TEAMS[r.team], me = r.ctrl === 'local', st = LOOK.item('st', r.look.st)?.n || '';
-      const who = me ? (this.views.length > 1 ? 'Joueur ' + roman(r.slot + 1) : 'Votre aurige') : r.rival ? 'Rival' : 'Adversaire · ' + DIFF[this.diff]?.name;
-      const extra = r.rival ? `<div class="px">${r.rival.grudge > 30 ? 'Il a une revanche à prendre.' : 'Il vous a dans le viseur.'}</div>` : me ? `<div class="px">La foule scande votre nom !</div>` : '';
+      const r = sh.r, T = TEAMS[r.team], me = this.views.some(v => v.r === r), friend = !me && r.human && (this.mode === 'host' || this.mode === 'client'), st = LOOK.item('st', r.look.st)?.n || '';
+      const who = me ? (this.views.length > 1 ? 'Joueur ' + roman(r.slot + 1) : 'Votre aurige') : friend ? 'Aurige en ligne' : r.rival ? 'Rival' : 'Adversaire · ' + DIFF[this.diff]?.name;
+      const extra = r.rival ? `<div class="px">${r.rival.grudge > 30 ? 'Il a une revanche à prendre.' : 'Il vous a dans le viseur.'}</div>` : me ? `<div class="px">La foule scande votre nom !</div>` : friend ? `<div class="px">Un adversaire en chair et en os.</div>` : '';
       el.innerHTML = `<div class="pk">${who} · stalle ${roman(this.racers.indexOf(r) + 1)}</div><div class="pn">${esc(r.name)}</div><div class="pf"><i style="background:${T.css}"></i>Factio ${T.name} (${T.fr}) · ${esc(st)} · ${r.type === 'quadriga' ? 'quadrige' : 'bige'}</div>${extra}`;
       if (me) { this.excite = 1.3; this.sound.play('acclam', { gain: 0.6, off: rnd(0, 14), dur: 2.4, fin: 0.2 }); this.cheer(r.x, r.z, 1.0, 40); } else if (Math.random() < 0.6) this.sound.ebroue();
     } else el.innerHTML = `<div class="pk">Les auriges sont dans les stalles</div><div class="pn">Que les jeux commencent !</div>`;
@@ -7623,8 +7641,24 @@ class Game {
   }
   paradeStep(dt) {
     const P = this.parade; P.t += dt;
-    if (P.t > 0.6 && navigator.getGamepads?.().some(gp => gp?.buttons.some(b => b.pressed))) return this.skipParade();
+    if (P.t > 0.6 && navigator.getGamepads?.().some(gp => gp?.buttons.some(b => b.pressed))) this.requestSkip();
+    if (!this.parade) return;
+    if (this.mode === 'host') {
+      // en ligne : le défilé est passé quand tous les joueurs (hôte compris) l'ont demandé ; un joueur parti ne compte plus
+      const rem = this.racers.filter(r => r.ctrl === 'remote'), ep = this.net.ep;
+      P.humans = rem.length + 1; P.votes = (P.voted ? 1 : 0) + rem.filter(r => this.net.others.get(r.peer)?.sk === ep).length;
+      if (P.voted) $('paradeSkip').textContent = `En attente des autres (${P.votes}/${P.humans})`;
+      if (P.votes >= P.humans) return this.skipParade();
+    }
     if (P.t >= P.shots[P.i].d) { P.i++; P.t = 0; if (P.i >= P.shots.length) return this.skipParade(); this.paradeShow(); }
+  }
+  // demande de passer le défilé : immédiat hors ligne, vote en ligne
+  requestSkip() {
+    const P = this.parade; if (!P) return;
+    if (this.mode !== 'host' && this.mode !== 'client') return this.skipParade();
+    if (P.voted) return; P.voted = true;
+    const sk = $('paradeSkip'); sk.disabled = true; sk.textContent = 'En attente des autres…';
+    if (this.mode === 'client') this.net.setPres({ sk: this.net.seenEp });
   }
   skipParade() {
     if (!this.parade) return; this.parade = null; this.cd = 3.9; this.sound.music(false);
@@ -7982,7 +8016,8 @@ class Game {
     let dt = rdt; if (this.slow > 0) { this.slow -= rdt; dt = rdt * 0.3; }
     if (this.kill && (this.kill.t -= rdt) <= 0) this.kill = null;
     this.time += dt;
-    if (this.mode === 'client') { this.net.applyState(); if (this.phase === 'countdown') { const n = Math.ceil(this.cd); if (n <= 3 && n >= 1 && n !== this.cdShown) { this.cdShown = n; $('cd').textContent = roman(n); this.sound.beep(); } } }
+    if (this.mode === 'client' && this.parade) { const P = this.parade; P.t = Math.min(P.t + dt, P.shots[P.i].d); if (P.t > 0.6 && navigator.getGamepads?.().some(gp => gp?.buttons.some(b => b.pressed))) this.requestSkip(); }
+    if (this.mode === 'client') { this.net.applyState(); if (this.phase === 'countdown' && !this.parade) { const n = Math.ceil(this.cd); if (n <= 3 && n >= 1 && n !== this.cdShown) { this.cdShown = n; $('cd').textContent = roman(n); this.sound.beep(); } } }
     else if (this.phase !== 'done') {
       this.acc += dt; const h = 1 / 60;
       while (this.acc >= h) { this.step(h); this.acc -= h; }
@@ -8122,9 +8157,9 @@ $('setHazards').onchange = () => { settings.hazards = $('setHazards').checked; s
 // entraînement : Tab passe la leçon en cours
 addEventListener('keydown', e => { if (e.code === 'Tab' && game.tuto && !game.paused && !game.input.capture) { e.preventDefault(); game.tuto.skip(); } });
 // le défilé se passe avec Entrée, Espace, Échap, un clic ou un bouton de manette
-addEventListener('keydown', e => { if (game.parade && ['Enter', 'NumpadEnter', 'Space', 'Escape'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); game.skipParade(); }
+addEventListener('keydown', e => { if (game.parade && ['Enter', 'NumpadEnter', 'Space', 'Escape'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); game.requestSkip(); }
   else if (game.replay && ['Enter', 'NumpadEnter', 'Space'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); game.replays.stop(); } }, true);
-$('paradeSkip').onclick = () => game.skipParade();
+$('paradeSkip').onclick = () => game.requestSkip();
 $('btnResetKeys').onclick = () => { settings.binds = JSON.parse(JSON.stringify(DEFAULT_BINDS)); saveSettings(); ui.keyTable(); };
 $('keyTable').addEventListener('click', e => {
   const b = e.target.closest('[data-bind]'); if (!b) return;
